@@ -112,8 +112,11 @@ sudo a2enconf remoteip-cloudflare      # IP real de los visitantes detrás de Cl
 
 En el vhost:
 
-- Rutas del certificado: `SSLCertificateFile`, `SSLCertificateChainFile`, `SSLCertificateKeyFile`
-  (clave con `chmod 600`, propiedad de root).
+- Certificado: el vhost espera el certificado de origen de Cloudflare en
+  `/etc/ssl/certs/labdoo-cloudflare-origin.pem` y su clave en
+  `/etc/ssl/private/labdoo-cloudflare-origin.key` (`chmod 600`, propiedad de root). Si se ha
+  perdido, se crea otro en Cloudflare (SSL/TLS → Origin Server) y se instala con
+  `scripts/certificado-cloudflare.sh`.
 - Chatbot: sustituir `N8N_HOST.example` por el host real de n8n y `N8N_WEBHOOK_ID_DEU` por el
   ID del webhook alemán. Lo mismo en `wp-content/themes/rttheme17/functions.php`.
 - `ServerAdmin`: poner el email real.

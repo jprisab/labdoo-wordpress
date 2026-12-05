@@ -20,6 +20,10 @@ HOST = "www.labdoo.org"
 # El propio servidor (los tests corren en él): para ver su certificado aunque HOST pase por
 # Cloudflare. LABDOO_ORIGIN="" lo desactiva (p. ej. al lanzar los tests desde otro equipo).
 ORIGIN = os.environ.get("LABDOO_ORIGIN", "127.0.0.1")
+# Raíces de Cloudflare Origin CA: el certificado del servidor es de Cloudflare y no lo firma
+# una CA pública. Solo se usan para la conexión a ORIGIN.
+ORIGIN_CAFILE = os.environ.get("LABDOO_ORIGIN_CAFILE",
+                               os.path.join(os.path.dirname(os.path.abspath(__file__)), "cloudflare-origin-ca.pem"))
 PAGES = {
     "root":      "https://www.labdoo.org/",
     "deu-en":    "https://www.labdoo.org/deu/en/",
@@ -80,13 +84,15 @@ def test_response_time():
 
 # ---------------------------------------------------------------- 2 certificado
 def test_tls_cert():
-    # Con la nube naranja, HOST devuelve el certificado de Cloudflare; el del servidor (el que
-    # caduca y hay que renovar) se mira conectando a ORIGIN. Si algún día se pone un certificado
-    # de origen de Cloudflare, no es de una CA pública: habría que pasar su raíz como cafile.
+    # Con la nube naranja, HOST devuelve el certificado público de Cloudflare; el del servidor
+    # (certificado de origen de Cloudflare, el que caduca y hay que renovar) se mira conectando a
+    # ORIGIN, validado con las raíces de Cloudflare Origin CA además de las CA públicas.
     targets = [(HOST, HOST)] + ([("origen " + ORIGIN, ORIGIN)] if ORIGIN else [])
     for name, addr in targets:
         try:
             ctx = ssl.create_default_context()
+            if addr == ORIGIN and os.path.isfile(ORIGIN_CAFILE):
+                ctx.load_verify_locations(ORIGIN_CAFILE)
             with socket.create_connection((addr, 443), timeout=15) as s:
                 with ctx.wrap_socket(s, server_hostname=HOST) as ss:
                     cert = ss.getpeercert()
