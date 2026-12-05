@@ -16,6 +16,11 @@ RewriteRule ^global/ca/sobre-nosotraltres/?$ /ca/sobre-nosaltres/ [R=301,L]
 RewriteRule ^global/(.*)$ /$1 [R=301,L]
 </IfModule>
 # END Global retirado
+# BEGIN Sitemap antiguo (2026-12-05): /sitemap.xml era un fichero estático de 2022; los sitemaps los genera Rank Math.
+<IfModule mod_rewrite.c>
+RewriteRule ^sitemap\.xml$ /sitemap_index.xml [R=301,L]
+</IfModule>
+# END Sitemap antiguo
 
 # BEGIN WordPress
 RewriteEngine On

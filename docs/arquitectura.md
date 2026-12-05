@@ -75,7 +75,7 @@ Hay un menú principal por idioma asignado por Polylang a `rt-theme-main-navigat
    done
    ```
 3. **`.htaccess`**: redirecciones a la plataforma (ver `integracion-drupal.md`), las del antiguo
-   `/global/` (ver «Los sitios»), cabeceras `Expires`, reglas estándar de multisite y bloqueo
+   `/global/` (ver «Los sitios»), la del antiguo `/sitemap.xml` a `/sitemap_index.xml`, cabeceras `Expires`, reglas estándar de multisite y bloqueo
    de bots por User-Agent.
 
 ## Plugins
