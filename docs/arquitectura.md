@@ -100,6 +100,8 @@ Ver `plugins/versions.txt` e `install-plugins.sh`. Los importantes:
   Rank Math 1.0.282 rompe en su integración con Polylang (`/es/` declaraba `/es/es/`).
 - `mu-plugins/labdoo-region-redirect.php`: redirección de Alemania y Austria a `/deu/` (ver
   «Idiomas y redirecciones»).
+- `mu-plugins/labdoo-local-json.php`: JSON Content Importer lee `data.json` y `tags_data.json` del
+  disco en vez de pedírselos al propio servidor por HTTPS (ver `integracion-drupal.md`).
 - `webroot/hub-lookup.php`: buscador de hubs por ciudad para el chatbot.
 
 ## Chatbot
