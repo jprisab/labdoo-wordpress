@@ -45,10 +45,11 @@ done
 [ -n "${CF_API_TOKEN:-}" ] || { read -rsp "Token de la API de Cloudflare: " CF_API_TOKEN; echo; }
 [[ "$CF_ZONE_ID" =~ ^[0-9a-f]{32}$ ]] || die "el Zone ID debe tener 32 caracteres hexadecimales"
 [[ "$CF_API_TOKEN" =~ ^[A-Za-z0-9_-]{20,}$ ]] || die "el token no tiene el formato esperado"
+# Cloudflare devuelve unas respuestas compactas y otras con espacios ("success": true): los grep admiten las dos.
 cf() { curl -s --max-time 20 -H "Authorization: Bearer $CF_API_TOKEN" "$API/$1"; }
-cf user/tokens/verify | grep -q '"status":"active"' || die "Cloudflare no acepta el token"
-cf "zones/$CF_ZONE_ID" | grep -q '"name":"labdoo.org"' || die "el token no ve la zona $CF_ZONE_ID o no es labdoo.org"
-cf "zones/$CF_ZONE_ID/firewall/access_rules/rules?per_page=1" | grep -q '"success":true' \
+cf user/tokens/verify | grep -qE '"status": *"active"' || die "Cloudflare no acepta el token"
+cf "zones/$CF_ZONE_ID" | grep -qE '"name": *"labdoo\.org"' || die "el token no ve la zona $CF_ZONE_ID o no es labdoo.org"
+cf "zones/$CF_ZONE_ID/firewall/access_rules/rules?per_page=1" | grep -qE '"success": *true' \
   || die "el token no puede leer las reglas IP Access (permiso Zone · Firewall Services · Edit)"
 ok "token y zona labdoo.org"
 
