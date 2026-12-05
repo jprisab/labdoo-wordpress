@@ -14,7 +14,7 @@ cron (cada 5 min)
      data.json, tags_data.json  ── scp ──▶  wpsyncjson@www.labdoo.org:/home/wpsyncjson/
                                                    │ (enlaces)
                                             wp-content/themes/rttheme17/{data,tags_data}.json
-                                                   │ HTTPS a sí mismo
+                                                   │ leídos del disco (mu-plugin labdoo-local-json)
                                             JSON Content Importer (shortcode)
                                               ├─ header.php: barra «Global Progress»
                                               └─ Home de cada idioma: «Latest activities»
@@ -87,9 +87,14 @@ Puntos que fallan sin avisar:
 - **Claves de host SSH.** Si el servidor nuevo tiene otras, el `scp` de Drupal se niega a
   conectar («REMOTE HOST IDENTIFICATION HAS CHANGED»). O se restauran `/etc/ssh/ssh_host_*`
   del backup o se borra la entrada antigua del `known_hosts` en el lado Drupal.
-- **El plugin lee por HTTPS, no del disco.** El servidor tiene que poder conectarse a
-  `https://www.labdoo.org` (a sí mismo). Una copia de pruebas con otro dominio seguirá leyendo
-  el JSON de producción, porque la URL está escrita a mano en `header.php` y en las Home.
+- **El plugin pide una URL, pero se lee del disco.** Los shortcodes llevan escrita a mano
+  `https://www.labdoo.org/…/data.json` (en `header.php` y en las Home). Desde 2026-12,
+  `mu-plugins/labdoo-local-json.php` intercepta esas peticiones de WordPress (`pre_http_request`)
+  y devuelve el fichero de `wp-content/themes/rttheme17/`, sin red: no depende del certificado,
+  de `/etc/hosts` ni de Cloudflare, y una copia de pruebas con otro dominio lee sus propios
+  ficheros. Si el fichero no es JSON válido (a medio subir), reintenta una vez y si no, pide la
+  URL por HTTPS como antes. Sin el mu-plugin, el servidor tiene que poder conectarse a
+  `https://www.labdoo.org` (a sí mismo).
 - **Un idioma nuevo** necesita su bloque en `header.php`; si no, la barra no aparece.
 
 Comprobación: `ls -l --time-style=+%T /home/wpsyncjson/data.json` debe cambiar de hora cada
