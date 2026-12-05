@@ -18,3 +18,5 @@ wp-config.php
 !/db/*.sql.gz
 uploads/
 .DS_Store
+# fail2ban con el token de Cloudflare: solo en el servidor (ver jail.d/cloudflare.local.sample)
+server/fail2ban/jail.d/cloudflare.local

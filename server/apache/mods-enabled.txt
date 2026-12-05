@@ -20,6 +20,7 @@ negotiation
 proxy
 proxy_fcgi
 proxy_http
+remoteip
 reqtimeout
 rewrite
 setenvif

@@ -1,0 +1,23 @@
+# /etc/fail2ban/jail.d/cloudflare.local  (root:root, chmod 640: lleva el token)
+# Lo crea scripts/preparar-cloudflare.sh con los datos reales; este fichero es la plantilla.
+#
+# Con la nube naranja el tráfico web llega desde Cloudflare, así que banear la IP en nftables ya
+# no corta a nadie. Los jails web banean también en Cloudflare, como regla «IP Access» de la
+# zona labdoo.org (acción cloudflare-token de fail2ban). nftables se mantiene para quien vaya
+# directo a la IP del servidor.
+#
+# Token: Cloudflare → My Profile → API Tokens → Create Token → Custom token, con el permiso
+# Zone · Firewall Services · Edit, solo para la zona labdoo.org. El Zone ID está en la página
+# Overview de la zona.
+
+[DEFAULT]
+cfzone  = CHANGE_ME_ZONE_ID
+cftoken = CHANGE_ME_API_TOKEN
+
+[wp-login]
+action = %(action_)s
+         cloudflare-token[cfzone="%(cfzone)s", cftoken="%(cftoken)s"]
+
+[apache-too-many-requests]
+action = %(action_)s
+         cloudflare-token[cfzone="%(cfzone)s", cftoken="%(cftoken)s"]

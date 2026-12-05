@@ -23,7 +23,7 @@ sudo apt update && sudo apt install -y apache2 mysql-server fail2ban unzip patch
   php8.3-zip php8.3-intl php8.3-imagick php8.3-bcmath
 sudo a2dismod mpm_prefork php8.3 2>/dev/null; sudo a2enmod mpm_event
 sudo a2enmod proxy_fcgi setenvif ssl http2 headers rewrite expires \
-  proxy proxy_http substitute filter access_compat
+  proxy proxy_http substitute filter access_compat remoteip
 sudo a2enconf php8.3-fpm
 # WP-CLI
 curl -sO https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
@@ -102,6 +102,8 @@ Red → Ajustes → WP Super Cache → «Caching On».
 ```bash
 sudo cp server/apache/www.labdoo.org.conf /etc/apache2/sites-available/
 sudo a2ensite www.labdoo.org && sudo a2dissite 000-default
+sudo cp server/apache/remoteip-cloudflare.conf /etc/apache2/conf-available/
+sudo a2enconf remoteip-cloudflare      # IP real de los visitantes detrás de Cloudflare
 ```
 
 En el vhost:
@@ -121,6 +123,10 @@ sudo cp server/fail2ban/jail.d/*.conf /etc/fail2ban/jail.d/
 sudo cp server/fail2ban/filter.d/* /etc/fail2ban/filter.d/
 sudo apache2ctl configtest && sudo systemctl restart apache2 php8.3-fpm fail2ban
 ```
+
+Para que fail2ban banee también en Cloudflare: copiar `server/fail2ban/jail.d/cloudflare.local.sample`
+a `/etc/fail2ban/jail.d/cloudflare.local` (root, `chmod 640`) con el Zone ID y el token reales, y
+`sudo fail2ban-client restart`. `scripts/preparar-cloudflare.sh` hace esto y lo anterior de Cloudflare.
 
 `.htaccess` usa `ErrorDocument 403 /403_forbidden_custom_labdoo.html`, que no existe en
 producción: crear esa página estática o quitar la línea.
@@ -170,8 +176,8 @@ Para que la barra de cifras lea el JSON de la máquina nueva y no el de producci
 
 ## 12. Cambiar el DNS
 
-En Cloudflare, apuntar `www` y el dominio raíz a la IP nueva (en gris, sin proxy, como en
-producción). Después comprobar:
+En Cloudflare, apuntar `www` y el dominio raíz a la IP nueva, en naranja como en producción y con
+SSL «Full (strict)» (ver «Cloudflare» en `arquitectura.md`). Después comprobar:
 
 - `/home/wpsyncjson/data.json` cambia de hora cada pocos minutos;
 - la barra «Global Progress» muestra números en `/en/` y `/deu/de/`;
