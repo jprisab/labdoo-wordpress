@@ -1,5 +1,7 @@
 # Nunca subir secretos ni el tema comercial
 *.pem
+# Excepción: raíces públicas de Cloudflare Origin CA para el test de certificado (no es un secreto)
+!monitoring/labdoo-tests/cloudflare-origin-ca.pem
 *.ppk
 *.key
 *.crt

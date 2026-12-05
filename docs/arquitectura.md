@@ -9,7 +9,7 @@
 | PHP | 8.3 con php-fpm; OPcache con `validate_timestamps=0` | `server/php/` |
 | Base de datos | MySQL 8.0 local, base `lbdwpdb`, prefijo `wp_` | `db/` |
 | CMS | WordPress 7.1 multisite por subdirectorios | `config/wp-config.sample.php` |
-| TLS y CDN | Certificado propio en Apache; Cloudflare con proxy (nube naranja) y SSL «Full (strict)» desde 2026-12 (ver «Cloudflare») | `server/apache/remoteip-cloudflare.conf` |
+| TLS y CDN | Cloudflare con proxy (nube naranja) y SSL «Full (strict)» desde 2026-12; en Apache, certificado de origen de Cloudflare (ver «Cloudflare») | `server/apache/remoteip-cloudflare.conf` |
 | Seguridad | fail2ban, bloqueos en vhost y `.htaccess`, mu-plugin `labdoo-security` | `server/fail2ban/`, `webroot/.htaccess`, `mu-plugins/` |
 
 Con `validate_timestamps=0`, **después de editar cualquier PHP hay que hacer
@@ -127,8 +127,18 @@ cambia en el servidor lo instala `scripts/preparar-cloudflare.sh`, antes de pasa
   Access» de la zona (`jail.d/cloudflare.local.sample`; el token de la API no está en el repo).
 - **País.** La redirección a `/deu/` usa `CF-IPCountry`, que también cubre a los visitantes con
   IPv6 (Cloudflare acepta IPv6; Sypex Geo solo IPv4).
-- **Certificado.** El público lo pone Cloudflare. El del servidor (GoDaddy, caduca 2027-04-16)
-  sigue haciendo falta para «Full (strict)»; el test de salud lo mira en `127.0.0.1`.
+- **Certificado.** El público lo pone Cloudflare. El del servidor es un certificado de origen
+  de Cloudflare (Origin CA, `labdoo.org` y `*.labdoo.org`, 15 años) en
+  `/etc/ssl/certs/labdoo-cloudflare-origin.pem` y `/etc/ssl/private/labdoo-cloudflare-origin.key`,
+  instalado con `scripts/certificado-cloudflare.sh`. Solo lo acepta Cloudflare: si algún día se
+  pasa a gris, hay que volver a un certificado público (el de GoDaddy sigue en el servidor hasta
+  que caduque el 2027-04-16, o uno de Let's Encrypt). El test de salud lo valida en `127.0.0.1`
+  con las raíces de `monitoring/labdoo-tests/cloudflare-origin-ca.pem`, que caducan en 2029.
+  En el servidor, `/etc/hosts` lleva `www.labdoo.org` a `127.0.0.1`, así que lo que el servidor
+  se pide a sí mismo por HTTPS llega a Apache con ese certificado: `data.json` ya no se pide
+  (`labdoo-local-json` lo lee del disco), las llamadas internas de WordPress (cron) no validan
+  el certificado y los tests de salud añaden las raíces de Cloudflare. Algo nuevo que llame a
+  `https://www.labdoo.org` desde el servidor validando el certificado tendrá que hacer lo mismo.
 
 En el panel de Cloudflare: SSL/TLS en «Full (strict)» (con «Flexible» la web entra en bucle de
 redirecciones); Bot Fight Mode desactivado, porque bloquearía al propio servidor cuando lee

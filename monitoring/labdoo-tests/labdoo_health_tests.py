@@ -20,6 +20,10 @@ HOST = "www.labdoo.org"
 # El propio servidor (los tests corren en él): para ver su certificado aunque HOST pase por
 # Cloudflare. LABDOO_ORIGIN="" lo desactiva (p. ej. al lanzar los tests desde otro equipo).
 ORIGIN = os.environ.get("LABDOO_ORIGIN", "127.0.0.1")
+# Raíces de Cloudflare Origin CA: el certificado del servidor es de Cloudflare y no lo firma
+# una CA pública. Solo se usan para la conexión a ORIGIN.
+ORIGIN_CAFILE = os.environ.get("LABDOO_ORIGIN_CAFILE",
+                               os.path.join(os.path.dirname(os.path.abspath(__file__)), "cloudflare-origin-ca.pem"))
 PAGES = {
     "root":      "https://www.labdoo.org/",
     "deu-en":    "https://www.labdoo.org/deu/en/",
@@ -44,10 +48,19 @@ def rec(test, name, status, detail, **extra):
     results.append({"test": test, "name": name, "status": status, "detail": detail, **extra})
     print("[%-4s] %-16s %-12s %s" % (status, test, name, detail), flush=True)
 
+def ssl_ctx():
+    # En el servidor, /etc/hosts lleva www.labdoo.org a 127.0.0.1: las peticiones a HOST llegan al
+    # propio Apache, que tiene el certificado de origen de Cloudflare (no es de una CA pública).
+    # Se añaden sus raíces a las públicas; desde otro equipo, HOST va por Cloudflare y basta con estas.
+    ctx = ssl.create_default_context()
+    if os.path.isfile(ORIGIN_CAFILE):
+        ctx.load_verify_locations(ORIGIN_CAFILE)
+    return ctx
+
 def fetch(url, timeout=30):
     t0 = time.perf_counter()
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "identity"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=ssl_ctx()) as r:
         ttfb = time.perf_counter() - t0
         body = r.read()
         total = time.perf_counter() - t0
@@ -80,13 +93,13 @@ def test_response_time():
 
 # ---------------------------------------------------------------- 2 certificado
 def test_tls_cert():
-    # Con la nube naranja, HOST devuelve el certificado de Cloudflare; el del servidor (el que
-    # caduca y hay que renovar) se mira conectando a ORIGIN. Si algún día se pone un certificado
-    # de origen de Cloudflare, no es de una CA pública: habría que pasar su raíz como cafile.
+    # HOST: desde fuera, el certificado público de Cloudflare; en el servidor (/etc/hosts) llega al
+    # propio Apache. ORIGIN: el certificado del servidor (de origen de Cloudflare, el que caduca y
+    # hay que renovar). Los dos se validan con las CA públicas más las raíces de Cloudflare Origin CA.
     targets = [(HOST, HOST)] + ([("origen " + ORIGIN, ORIGIN)] if ORIGIN else [])
     for name, addr in targets:
         try:
-            ctx = ssl.create_default_context()
+            ctx = ssl_ctx()
             with socket.create_connection((addr, 443), timeout=15) as s:
                 with ctx.wrap_socket(s, server_hostname=HOST) as ss:
                     cert = ss.getpeercert()
