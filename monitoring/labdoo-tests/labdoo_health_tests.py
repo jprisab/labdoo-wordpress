@@ -17,6 +17,9 @@ import argparse, datetime as dt, html, json, os, re, shlex, socket, ssl, statist
 import subprocess, sys, time, urllib.request, urllib.error
 
 HOST = "www.labdoo.org"
+# El propio servidor (los tests corren en él): para ver su certificado aunque HOST pase por
+# Cloudflare. LABDOO_ORIGIN="" lo desactiva (p. ej. al lanzar los tests desde otro equipo).
+ORIGIN = os.environ.get("LABDOO_ORIGIN", "127.0.0.1")
 PAGES = {
     "root":      "https://www.labdoo.org/",
     "deu-en":    "https://www.labdoo.org/deu/en/",
@@ -77,18 +80,24 @@ def test_response_time():
 
 # ---------------------------------------------------------------- 2 certificado
 def test_tls_cert():
-    try:
-        ctx = ssl.create_default_context()
-        with socket.create_connection((HOST, 443), timeout=15) as s:
-            with ctx.wrap_socket(s, server_hostname=HOST) as ss:
-                cert = ss.getpeercert()
-        exp = dt.datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z")
-        days = (exp - dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)).days
-        detail = "caduca %s (%d dias)" % (exp.date(), days)
-        st = "FAIL" if days < CERT_FAIL else "WARN" if days < CERT_WARN else "OK"
-        rec("tls_cert", HOST, st, detail, days_left=days)
-    except Exception as e:
-        rec("tls_cert", HOST, "FAIL", "no se pudo validar el certificado: %s" % e)
+    # Con la nube naranja, HOST devuelve el certificado de Cloudflare; el del servidor (el que
+    # caduca y hay que renovar) se mira conectando a ORIGIN. Si algún día se pone un certificado
+    # de origen de Cloudflare, no es de una CA pública: habría que pasar su raíz como cafile.
+    targets = [(HOST, HOST)] + ([("origen " + ORIGIN, ORIGIN)] if ORIGIN else [])
+    for name, addr in targets:
+        try:
+            ctx = ssl.create_default_context()
+            with socket.create_connection((addr, 443), timeout=15) as s:
+                with ctx.wrap_socket(s, server_hostname=HOST) as ss:
+                    cert = ss.getpeercert()
+            exp = dt.datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z")
+            days = (exp - dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)).days
+            issuer = dict(x[0] for x in cert.get("issuer", ())).get("organizationName", "?")
+            detail = "caduca %s (%d dias), emisor %s" % (exp.date(), days, issuer)
+            st = "FAIL" if days < CERT_FAIL else "WARN" if days < CERT_WARN else "OK"
+            rec("tls_cert", name, st, detail, days_left=days)
+        except Exception as e:
+            rec("tls_cert", name, "FAIL", "no se pudo validar el certificado: %s" % e)
 
 # ---------------------------------------------------------------- 3 chatbot
 def _bot_request(via_key):

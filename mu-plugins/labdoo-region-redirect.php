@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Labdoo region redirect
  * Description: Envía a /deu/ a quien entra por la raíz desde Alemania o Austria, y recuerda la región elegida en el menú «Location». Sustituye al plugin Country Redirect.
- * Version: 1.1.0
+ * Version: 1.2.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -37,9 +37,11 @@ defined( 'ABSPATH' ) || exit;
  * Los enlaces del menú «Location» apuntan a /?region=deu y /?region=global (ver
  * docs/arquitectura.md).
  *
- * El país se obtiene con la base Sypex Geo (solo IPv4; el sitio no tiene IPv6) que trae el
- * plugin Country Redirect. El plugin queda desactivado pero instalado. Si falta la base, nadie es
- * redirigido.
+ * El país: detrás de Cloudflare (nube naranja), el de la cabecera CF-IPCountry, que también cubre
+ * a los visitantes con IPv6 (Cloudflare acepta IPv6 aunque el servidor no lo tenga). Si no
+ * viene, la base Sypex Geo (solo IPv4) que trae el plugin Country Redirect, que queda
+ * desactivado pero instalado. Si no se sabe el país, nadie es redirigido. Quien llame
+ * directamente al servidor con un CF-IPCountry falso solo cambia su propia redirección.
  *
  * Pruebas: con LABDOO_REGION_TEST_KEY definida en wp-config.php, la cookie
  * labdoo_geo_test=<clave>:<PAÍS> fuerza el país (p. ej. curl -b 'labdoo_geo_test=xyz:DE').
@@ -111,7 +113,7 @@ function labdoo_region_decide( array $server, array $get, array $cookie, callabl
 }
 
 /**
- * País de una IPv4 con Sypex Geo, o '' si no se sabe.
+ * País del visitante (cookie de pruebas, CF-IPCountry o Sypex Geo), o '' si no se sabe.
  */
 function labdoo_region_country( $ip ) {
 	if ( defined( 'LABDOO_REGION_TEST_KEY' ) && LABDOO_REGION_TEST_KEY && isset( $_COOKIE['labdoo_geo_test'] ) ) {
@@ -119,6 +121,12 @@ function labdoo_region_country( $ip ) {
 		if ( 2 === count( $parts ) && hash_equals( (string) LABDOO_REGION_TEST_KEY, $parts[0] ) ) {
 			return strtoupper( substr( $parts[1], 0, 2 ) );
 		}
+	}
+
+	// Cloudflare: XX = desconocido, T1 = Tor (no pasa el patrón).
+	$cf = isset( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ? strtoupper( (string) $_SERVER['HTTP_CF_IPCOUNTRY'] ) : '';
+	if ( 'XX' !== $cf && preg_match( '/^[A-Z]{2}$/', $cf ) ) {
+		return $cf;
 	}
 
 	if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {

@@ -21,6 +21,7 @@ multisite, PHP 8.3, MySQL 8.0, Apache 2.4, Ubuntu 24.04).
 | `server/` | Vhost de Apache, módulos activos, PHP-FPM/OPcache, fail2ban, cron |
 | `monitoring/labdoo-tests/` | Tests de salud que corren en el servidor y avisan por correo |
 | `scripts/backup.sh` | Copia de seguridad diaria recomendada |
+| `scripts/preparar-cloudflare.sh` | Despliegue único (2026-12): deja el servidor listo para la nube naranja de Cloudflare |
 | `scripts/retirar-global.sh` | Despliegue único (2026-12): corrección de la redirección por región y borrado del sitio `/global/` |
 
 ## Qué NO hay (a propósito)
