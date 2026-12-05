@@ -60,13 +60,21 @@ done
 mkdir -p "$B"; chmod 700 "$(dirname "$B")" "$B"
 tables=$(q "SHOW TABLES LIKE 'wp\\_9\\_%'")
 [ -n "$tables" ] || die "no hay tablas wp_9_*"
+# mysqldump con las credenciales de wp-config.php (en producción root no entra en MySQL sin
+# contraseña, y «wp db export» estropea las opciones --no-*). Fichero temporal, solo root.
+dbcnf="$B/.my.cnf"; trap 'rm -f "$dbcnf"' EXIT
+esc() { sed 's/\\/\\\\/g; s/"/\\"/g'; }
+( umask 077; printf '[client]\nuser="%s"\npassword="%s"\nhost="%s"\n' \
+    "$(wp config get DB_USER | esc)" "$(wp config get DB_PASSWORD | esc)" "$(wp config get DB_HOST | esc)" > "$dbcnf" )
+db=$(wp config get DB_NAME)
+dump() { mysqldump --defaults-extra-file="$dbcnf" --single-transaction --no-tablespaces --default-character-set=utf8mb4 "$db" "$@"; }
 {
-  mysqldump --single-transaction --no-tablespaces --default-character-set=utf8mb4 lbdwpdb $tables
-  mysqldump --single-transaction --no-tablespaces --no-create-info --replace --default-character-set=utf8mb4 \
-    lbdwpdb wp_blogs wp_blogmeta --where="blog_id=9"
-  mysqldump --single-transaction --no-tablespaces --no-create-info --replace --default-character-set=utf8mb4 \
-    lbdwpdb wp_usermeta --where="meta_key LIKE 'wp\\_9\\_%'"
+  dump $tables
+  dump --no-create-info --replace wp_blogs wp_blogmeta --where="blog_id=9"
+  dump --no-create-info --replace wp_usermeta --where="meta_key LIKE 'wp\\_9\\_%'"
 } | gzip > "$B/global-sitio9.sql.gz"
+rm -f "$dbcnf"
+zgrep -q '^CREATE TABLE `wp_9_posts`' "$B/global-sitio9.sql.gz" || die "la copia SQL del sitio 9 no ha salido bien"
 tar -czf "$B/uploads-sites-9.tar.gz" -C "$W/wp-content/uploads/sites" 9
 cp -p "$F" "$B/functions.php.antes-retirar-global"
 cp -p "$M" "$B/labdoo-region-redirect.php.antes-retirar-global"
@@ -100,7 +108,7 @@ if ! grep -q 'BEGIN Global retirado' "$H"; then
   sed -n '/^# BEGIN Global retirado/,/^# END Global retirado/p' "$REPO/webroot/.htaccess" > "$B/bloque-global.txt"
   sed -i "/^# END Drupal-legacy/r $B/bloque-global.txt" "$H"
 fi
-code=$(curl -sk --resolve www.labdoo.org:443:127.0.0.1 -A 'Mozilla/5.0' -o /dev/null -w '%{http_code} %{redirect_url}' https://www.labdoo.org/global/en/)
+code=$(curl -sk --resolve www.labdoo.org:443:127.0.0.1 -A 'Mozilla/5.0' -o /dev/null -w '%{http_code} %{redirect_url}' https://www.labdoo.org/global/en/) || true
 if [ "$code" != "301 https://www.labdoo.org/en/" ]; then
   cp -p "$B/htaccess.antes-retirar-global" "$H"; die ".htaccess: /global/en/ da «$code»; restaurado"
 fi
@@ -123,9 +131,9 @@ fail=0
 for check in "/global/|301 https://www.labdoo.org/?region=global" "/global/en/|301 https://www.labdoo.org/en/" \
              "/en/|200 " "/deu/de/|200 " "/wp-content/uploads/2021/02/logo.jpg|200 "; do
   u=${check%%|*}; want=${check#*|}
-  got=$(curl -sk --resolve www.labdoo.org:443:127.0.0.1 -A 'Mozilla/5.0' -o /dev/null -w '%{http_code} %{redirect_url}' "https://www.labdoo.org$u")
+  got=$(curl -sk --resolve www.labdoo.org:443:127.0.0.1 -A 'Mozilla/5.0' -o /dev/null -w '%{http_code} %{redirect_url}' "https://www.labdoo.org$u") || true
   if [ "$got" = "$want" ]; then echo "OK  $u → $got"; else echo "MAL $u → $got (esperado $want)"; fail=1; fi
 done
-got=$(curl -sk --resolve www.labdoo.org:443:127.0.0.1 -A 'Mozilla/5.0' -b labdoo_region=deu -o /dev/null -w '%{http_code}' 'https://www.labdoo.org/?s=education')
+got=$(curl -sk --resolve www.labdoo.org:443:127.0.0.1 -A 'Mozilla/5.0' -b labdoo_region=deu -o /dev/null -w '%{http_code}' 'https://www.labdoo.org/?s=education') || true
 if [ "$got" = 200 ]; then echo "OK  /?s=education con labdoo_region=deu → 200"; else echo "MAL /?s=education con labdoo_region=deu → $got (esperado 200)"; fail=1; fi
 [ $fail = 0 ] && echo "Sitio /global/ retirado." || die "alguna comprobación ha fallado"
