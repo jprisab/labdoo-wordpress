@@ -10,9 +10,11 @@
 #      está en vigor y la clave es la suya.
 #   2. Copia de seguridad del vhost y del test de salud en /root/backups-AAAAMMDD/certificado-HHMMSS/.
 #   3. Instala certificado y clave y cambia las rutas en el vhost activo; configtest y reload.
-#   4. Comprueba que Apache sirve el certificado nuevo y que la web responde a través de Cloudflare;
-#      si no, vuelve al vhost anterior.
-#   5. Test de salud: raíces de Cloudflare Origin CA para validar el certificado del servidor.
+#   4. Comprueba que Apache sirve el certificado nuevo, que la web responde validándolo con las
+#      raíces de Cloudflare y que data.json se sigue leyendo del disco; si no, vuelve atrás.
+#   5. Test de salud: la versión del repo (con la URL del chat del servidor) y las raíces de Cloudflare.
+# Que Cloudflare lo acepta hay que comprobarlo desde fuera (desde el servidor, /etc/hosts lleva
+# www.labdoo.org a 127.0.0.1): curl -sI https://www.labdoo.org/en/ → 200; 526 = lo rechaza.
 # El certificado anterior (GoDaddy) no se borra: sigue en /etc/ssl por si hay que volver a gris.
 set -euo pipefail
 
@@ -24,12 +26,16 @@ V=/etc/apache2/sites-enabled/www.labdoo.org.conf
 CERT=/etc/ssl/certs/labdoo-cloudflare-origin.pem
 KEY=/etc/ssl/private/labdoo-cloudflare-origin.key
 T=/opt/labdoo-tests/labdoo_health_tests.py
+W=/var/www/www.labdoo.org
 B=/root/backups-$(date +%Y%m%d)/certificado-$(date +%H%M%S)
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 ok()  { echo "OK  $*"; }
 [ "$(id -u)" = 0 ] || die "lanzar con sudo"
 [ -f "$CERT_IN" ] && [ -f "$KEY_IN" ] && [ -f "$CA" ] && [ -f "$V" ] || die "falta algún fichero"
+# Las llamadas del servidor a https://www.labdoo.org validan el certificado con CA públicas; la
+# cabecera las hacía para data.json, y labdoo-local-json las sustituye por lecturas del disco.
+[ -f "$W/wp-content/mu-plugins/labdoo-local-json.php" ] || die "falta el mu-plugin labdoo-local-json (sin él la cabecera se quedaría sin cifras)"
 
 # 1. Comprobaciones
 openssl x509 -in "$CERT_IN" -noout 2>/dev/null || die "$CERT_IN no es un certificado PEM"
@@ -70,33 +76,31 @@ served=$(openssl s_client -connect 127.0.0.1:443 -servername www.labdoo.org </de
 [ "$served" = "$(openssl x509 -in "$CERT" -noout -fingerprint -sha256)" ] \
   || { restore; die "Apache no sirve el certificado nuevo; vhost restaurado"; }
 ok "Apache sirve el certificado de origen de Cloudflare"
-code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -A 'Mozilla/5.0' https://www.labdoo.org/en/) || true
-case "$code" in
-  200) ok "a través de Cloudflare /en/ → 200" ;;
-  5*|000) restore; die "a través de Cloudflare /en/ da «$code» (526 = Cloudflare rechaza el certificado); vhost restaurado" ;;
-  *) echo "AVISO: a través de Cloudflare /en/ da «$code» (¿desafío de Cloudflare a esta IP?); no es un fallo del certificado, compruébalo desde fuera" ;;
-esac
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --cacert "$CA" --resolve www.labdoo.org:443:127.0.0.1 \
+       -A 'Mozilla/5.0' https://www.labdoo.org/en/) || true
+[ "$code" = 200 ] || { restore; die "/en/ validando con las raíces de Cloudflare da «$code»; vhost restaurado"; }
+ok "/en/ → 200 validando el certificado con las raíces de Cloudflare Origin CA"
+local_json=$(sudo -u www-data wp --path="$W" eval '$r = wp_remote_get("https://www.labdoo.org/wp-content/themes/rttheme17/data.json"); echo wp_remote_retrieve_response_code($r), "/", wp_remote_retrieve_header($r, "x-labdoo-local-json");' 2>/dev/null) || true
+[ "$local_json" = "200/1" ] || { restore; die "data.json no se lee del disco («$local_json»); vhost restaurado"; }
+ok "data.json se lee del disco (labdoo-local-json)"
 
-# 5. Test de salud: raíces de Cloudflare Origin CA y validación con ellas
+# 5. Test de salud: versión del repo conservando la URL del chat del servidor, y raíces de Cloudflare
 if [ -f "$T" ]; then
-  install -m 644 -o "$(stat -c %U "$T")" -g "$(stat -c %G "$T")" "$CA" "$(dirname "$T")/cloudflare-origin-ca.pem"
-  python3 - "$REPO/monitoring/labdoo-tests/labdoo_health_tests.py" "$T" <<'PY' || echo "AVISO: no se pudo actualizar el test de certificado en $T (hazlo a mano)"
+  own="$(stat -c %U "$T"):$(stat -c %G "$T")"
+  tmp=$(mktemp)
+  python3 - "$REPO/monitoring/labdoo-tests/labdoo_health_tests.py" "$T" "$tmp" <<'PY' || { rm -f "$tmp"; die "no se pudo preparar el test de salud nuevo"; }
 import re, sys
-src, dst = (open(p, encoding="utf-8").read() for p in sys.argv[1:3])
-fn = re.compile(r"^def test_tls_cert\(\):\n.*?(?=^# -{10,})", re.S | re.M)
-new_fn = fn.search(src)
-# Bloque de configuración del repo: desde «# El propio servidor» hasta el final de ORIGIN_CAFILE.
-conf = re.search(r"^# El propio servidor.*?^ORIGIN_CAFILE = .*?\)\)\n", src, re.S | re.M)
-if not (new_fn and conf and fn.search(dst) and re.search(r"^HOST = .*\n", dst, re.M)):
-    sys.exit(1)
-if "ORIGIN_CAFILE = " not in dst:
-    # Quita el bloque ORIGIN antiguo si lo hay y pone el del repo detrás de HOST.
-    dst = re.sub(r"^# El propio servidor.*?^ORIGIN = .*?\n", "", dst, count=1, flags=re.S | re.M)
-    dst = re.sub(r"^(HOST = .*\n)", lambda m: m.group(1) + conf.group(0), dst, count=1, flags=re.M)
-dst = fn.sub(lambda m: new_fn.group(0), dst, count=1)
-compile(dst, sys.argv[2], "exec")
-open(sys.argv[2], "w", encoding="utf-8").write(dst)
+new, cur, out = sys.argv[1:4]
+src, old = open(new, encoding="utf-8").read(), open(cur, encoding="utf-8").read()
+m = re.search(r"^CHATBOT_URL = .*$", old, re.M)
+if m:
+    src = re.sub(r"^CHATBOT_URL = .*$", lambda _: m.group(0), src, count=1, flags=re.M)
+compile(src, out, "exec")
+open(out, "w", encoding="utf-8").write(src)
 PY
-  (cd "$(dirname "$T")" && sudo -u "$(stat -c %U "$T")" python3 "$T" --only tls_cert 2>&1 | grep tls_cert) || true
+  install -m 755 -o "${own%:*}" -g "${own#*:}" "$tmp" "$T"; rm -f "$tmp"
+  install -m 644 -o "${own%:*}" -g "${own#*:}" "$CA" "$(dirname "$T")/cloudflare-origin-ca.pem"
+  (cd "$(dirname "$T")" && sudo -u "${own%:*}" python3 -B "$T" --only tls_cert,response_time 2>&1 | grep -E "tls_cert|response_time") || true
 fi
-echo "Certificado de origen de Cloudflare instalado."
+echo "Certificado de origen de Cloudflare instalado. Comprueba desde fuera: curl -sI https://www.labdoo.org/en/ (200; 526 = Cloudflare lo rechaza)."
+echo "Para volver atrás: cp -p $B/www.labdoo.org.conf $V && systemctl reload apache2"

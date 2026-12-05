@@ -134,6 +134,11 @@ cambia en el servidor lo instala `scripts/preparar-cloudflare.sh`, antes de pasa
   pasa a gris, hay que volver a un certificado público (el de GoDaddy sigue en el servidor hasta
   que caduque el 2027-04-16, o uno de Let's Encrypt). El test de salud lo valida en `127.0.0.1`
   con las raíces de `monitoring/labdoo-tests/cloudflare-origin-ca.pem`, que caducan en 2029.
+  En el servidor, `/etc/hosts` lleva `www.labdoo.org` a `127.0.0.1`, así que lo que el servidor
+  se pide a sí mismo por HTTPS llega a Apache con ese certificado: `data.json` ya no se pide
+  (`labdoo-local-json` lo lee del disco), las llamadas internas de WordPress (cron) no validan
+  el certificado y los tests de salud añaden las raíces de Cloudflare. Algo nuevo que llame a
+  `https://www.labdoo.org` desde el servidor validando el certificado tendrá que hacer lo mismo.
 
 En el panel de Cloudflare: SSL/TLS en «Full (strict)» (con «Flexible» la web entra en bucle de
 redirecciones); Bot Fight Mode desactivado, porque bloquearía al propio servidor cuando lee
