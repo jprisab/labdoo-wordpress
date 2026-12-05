@@ -1,6 +1,6 @@
 --- a/functions.php
 +++ b/functions.php
-@@ -1,37 +1,187 @@
+@@ -1,37 +1,186 @@
 -<?php
 -#-----------------------------------------
 -#	RT-Theme functions.php
@@ -83,11 +83,10 @@
 +	}
 +} );
 +
-+# Chat widget for /global/ (blog_id=1,9) and /deu/ (blog_id=6)
++# Chat widget for the main site (blog_id=1) and /deu/ (blog_id=6)
 +function labdoo_chat_widget() {
 +	$config = [
 +		1 => [ 'src' => '/labdoo-agent/labdoo-chat/chat', 'label' => 'Ask our Labdoo Chat AI Agent' ],
-+		9 => [ 'src' => '/labdoo-agent/labdoo-chat/chat', 'label' => 'Ask our Labdoo Chat AI Agent' ],
 +		6 => [ 'src' => '/labdoo-agent/N8N_WEBHOOK_ID_DEU/chat', 'label' => 'Frag den Labdoo KI Agent' ],
 +	];
 +	$bid = get_current_blog_id();
@@ -179,7 +178,7 @@
 +        <span id="labdoo-chat-label"><?php echo esc_html( $chat_label ); ?></span>
 +        <div id="labdoo-chat-circle">
 +            <img id="labdoo-logo-img"
-+                 src="https://www.labdoo.org/global/wp-content/uploads/sites/9/2021/02/logo.jpg"
++                 src="https://www.labdoo.org/wp-content/uploads/2021/02/logo.jpg"
 +                 alt="Labdoo AI Chat">
 +            <svg id="labdoo-close-icon" xmlns="http://www.w3.org/2000/svg"
 +                 viewBox="0 0 24 24" fill="none"

@@ -2,7 +2,7 @@
 
 ## El tema
 
-Los tres sitios usan **RT-Theme 17**, versión **2.9.9** (carpeta `rttheme17`, sin tema hijo).
+Los dos sitios usan **RT-Theme 17**, versión **2.9.9** (carpeta `rttheme17`, sin tema hijo).
 Es un tema comercial de ThemeForest (autor: RT-Themes) y su licencia no permite
 redistribuirlo, por eso este repositorio solo contiene lo que Labdoo ha modificado.
 
@@ -25,7 +25,7 @@ sudo ./theme/rttheme17/apply-patches.sh /var/www/www.labdoo.org/wp-content/theme
 sudo systemctl reload php8.3-fpm      # OPcache no revisa cambios en disco
 ```
 
-El tema queda activo en los tres sitios porque la base de datos ya lo tiene configurado
+El tema queda activo en los dos sitios porque la base de datos ya lo tiene configurado
 (`template` y `stylesheet` = `rttheme17`). Sus opciones (logo, redes sociales, colores) también
 están en la base de datos, en las opciones `rttheme_*` de cada sitio.
 
@@ -60,6 +60,6 @@ de ThemeForest es distinta. En `snippets/` está el código de Labdoo separado d
 
 Para el resto, los parches son tan pequeños que se pueden aplicar leyéndolos.
 
-Después de editar, comprobar en `/en/`, `/deu/de/` y `/global/es/` que aparece la barra
+Después de editar, comprobar en `/en/`, `/es/` y `/deu/de/` que aparece la barra
 «Global Progress» con números (no `{dootronics}`), el botón del chat abajo a la izquierda y los
 iconos de redes sociales.

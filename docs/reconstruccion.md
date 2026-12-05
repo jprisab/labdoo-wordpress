@@ -41,8 +41,12 @@ sudo mysql -e "CREATE DATABASE lbdwpdb DEFAULT CHARACTER SET utf8mb4;
   CREATE USER 'lbdwp'@'localhost' IDENTIFIED BY '<contraseña>';
   GRANT ALL ON lbdwpdb.* TO 'lbdwp'@'localhost';"
 gunzip -c db/lbdwpdb-anon.sql.gz | sudo mysql lbdwpdb
-sudo mysql lbdwpdb -e "SELECT blog_id, path FROM wp_blogs"    # 1 /, 6 /deu/, 9 /global/
+sudo mysql lbdwpdb -e "SELECT blog_id, path FROM wp_blogs"    # 1 /, 6 /deu/ (y 9 /global/, ver abajo)
 ```
+
+El volcado anonimizado es anterior al borrado de `/global/` (2026-12) y todavía trae el sitio 9.
+Se borra al terminar el paso 6, con WordPress ya instalado:
+`sudo -u www-data wp --path=$W site delete 9 --yes`.
 
 ## 3. WordPress core y configuración
 
@@ -168,8 +172,8 @@ for u in / /en/ /deu/de/ /global/en/ /wp-content/themes/rttheme17/data.json \
        -w "%{http_code} %{redirect_url}  $u\n" "https://www.labdoo.org$u"; done
 ```
 
-Esperado: `/` → 302 a `/en/`; `/en/`, `/deu/de/`, `/global/en/` → 200; `/content/…` → 301 a la
-plataforma; `/wp-admin/` → 302 al login.
+Esperado: `/` → 302 a `/en/`; `/en/`, `/deu/de/` → 200; `/global/en/` → 301 a `/en/`;
+`/content/…` → 301 a la plataforma; `/wp-admin/` → 302 al login.
 
 Para que la barra de cifras lea el JSON de la máquina nueva y no el de producción, añadir en su
 `/etc/hosts`: `127.0.0.1 www.labdoo.org`.

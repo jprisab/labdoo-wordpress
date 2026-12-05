@@ -10,7 +10,7 @@ $cache_time_interval = '3600';
 $cache_scheduled_time = '00:00';
 $cache_schedule_type = 'time';
 $cached_direct_pages = array(  );
-$wp_cache_home_path = '/global/';
+$wp_cache_home_path = '/';
 $wp_cache_slash_check = 1;
 $wp_cache_cron_check = 1;
 if ( ! defined('WPCACHEHOME') )

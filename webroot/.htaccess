@@ -6,6 +6,16 @@ RewriteEngine On
 RewriteRule ^((?:[a-z]{2}/)?content/.*)$ https://platform.labdoo.org/$1 [R=301,L]
 </IfModule>
 # END Drupal-legacy
+# BEGIN Global retirado (2026-12): el sitio /global/ (copia del principal) ya no existe.
+# /global/ guarda la elección «Global» como el menú; el resto va a la misma ruta del sitio principal.
+<IfModule mod_rewrite.c>
+RewriteRule ^global/?$ /?region=global [R=301,L]
+RewriteRule ^global/wp-content/uploads/sites/9/(.*)$ /wp-content/uploads/$1 [R=301,L]
+RewriteRule ^global/ca/collaborar/?$ /ca/col%C2%B7laborar/ [R=301,L,NE]
+RewriteRule ^global/ca/sobre-nosotraltres/?$ /ca/sobre-nosaltres/ [R=301,L]
+RewriteRule ^global/(.*)$ /$1 [R=301,L]
+</IfModule>
+# END Global retirado
 
 # BEGIN WordPress
 RewriteEngine On
