@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Labdoo region redirect
  * Description: Envía a /deu/ a quien entra por la raíz desde Alemania o Austria, y recuerda la región elegida en el menú «Location». Sustituye al plugin Country Redirect.
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -25,6 +25,11 @@ defined( 'ABSPATH' ) || exit;
  *   /?region=global   guarda la cookie labdoo_region=global y vuelve a / (Polylang elige idioma)
  *   /  con cookie     deu → /deu/;  global → no hace nada
  *   /  sin cookie     IP de DE o AT → /deu/; el resto → no hace nada
+ *   /?s=…, /?feed=…, /?rest_route=…  y cualquier otro parámetro → no hace nada
+ *
+ * Con parámetros, la raíz no es la portada sino una búsqueda, un feed, la API REST u otro
+ * contenido (/?p=123, /?page_id=…), así que solo se trata como portada si no lleva más
+ * parámetros que region y los de campaña (utm_*, gclid, fbclid…).
  *
  * Las páginas interiores nunca redirigen: un enlace de Google a /es/sobre-nosotros/ funciona
  * igual desde Alemania. No redirige a usuarios conectados ni a bots.
@@ -43,6 +48,8 @@ defined( 'ABSPATH' ) || exit;
 const LABDOO_REGION_COOKIE    = 'labdoo_region';
 const LABDOO_REGION_COUNTRIES = array( 'DE', 'AT' );
 const LABDOO_REGION_DEU_PATH  = '/deu/';
+// Parámetros de campaña: no cambian la página pedida, así que /?utm_source=… sigue siendo la portada.
+const LABDOO_REGION_IGNORED_PARAMS = '/^(utm_\w+|gclid|fbclid|msclkid|mc_cid|mc_eid)$/i';
 
 /**
  * Decide qué hacer con la petición. Sin efectos: devuelve null o
@@ -60,6 +67,13 @@ function labdoo_region_decide( array $server, array $get, array $cookie, callabl
 	}
 	if ( '/' !== parse_url( $server['REQUEST_URI'] ?? '', PHP_URL_PATH ) ) {
 		return null;
+	}
+
+	// Búsquedas, feeds, REST y demás contenido pedido por parámetros: no es la portada.
+	foreach ( array_keys( $get ) as $name ) {
+		if ( 'region' !== $name && ! preg_match( LABDOO_REGION_IGNORED_PARAMS, (string) $name ) ) {
+			return null;
+		}
 	}
 
 	// Elección explícita desde el menú.

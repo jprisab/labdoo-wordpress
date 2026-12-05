@@ -50,10 +50,25 @@ Hay un menú principal por idioma asignado por Polylang a `rt-theme-main-navigat
 1. **Polylang** decide el idioma por la URL, con detección del navegador.
 2. **`mu-plugins/labdoo-region-redirect.php`** (desde 2026-11, sustituye a Country Redirect):
    solo en la raíz `https://www.labdoo.org/`, los visitantes con IP de Alemania o Austria van a
-   `/deu/`. Las páginas interiores nunca redirigen. El menú «Location» guarda la elección en la
+   `/deu/`. Las páginas interiores nunca redirigen, y la raíz con parámetros tampoco
+   (`/?s=…`, `/?feed=…`, `/?rest_route=…`, `/?p=…`), salvo `region` y los de campaña
+   (`utm_*`, `gclid`, `fbclid`…). El menú «Location» guarda la elección en la
    cookie `labdoo_region` con los enlaces `/?region=deu` y `/?region=global`, y a partir de
    ahí la raíz respeta esa elección. Usa la base Sypex Geo del plugin Country Redirect, que queda
    instalado pero desactivado: no borrarlo.
+
+   Los enlaces del menú «Location» son enlaces personalizados de los menús de cada idioma, en el
+   sitio 1 y en `/deu/`: «Global» → `https://www.labdoo.org/?region=global` y
+   «Germany/Deutschland/Alemania/Alemanya» → `https://www.labdoo.org/?region=deu`. Ninguno debe
+   quedar en `#`: si «Global» no lleva `?region=global`, quien eligió Alemania vuelve a `/deu/`
+   en su siguiente visita a `/`. En el sitio 1, los «Global» son los elementos 398 (en),
+   1689 (de), 404 (es), 1792 (ca), 2079 (fr) y 2193 (it):
+
+   ```bash
+   for id in 398 1689 404 1792 2079 2193; do
+     wp --url=https://www.labdoo.org/ post meta update $id _menu_item_url 'https://www.labdoo.org/?region=global'
+   done
+   ```
 3. **`.htaccess`**: redirecciones a la plataforma (ver `integracion-drupal.md`), cabeceras
    `Expires`, reglas estándar de multisite y bloqueo de bots por User-Agent.
 
