@@ -9,7 +9,7 @@
 | PHP | 8.3 con php-fpm; OPcache con `validate_timestamps=0` | `server/php/` |
 | Base de datos | MySQL 8.0 local, base `lbdwpdb`, prefijo `wp_` | `db/` |
 | CMS | WordPress 7.1 multisite por subdirectorios | `config/wp-config.sample.php` |
-| TLS | Certificado propio en Apache; DNS en Cloudflare sin proxy (nube gris) | — |
+| TLS y CDN | Certificado propio en Apache; Cloudflare con proxy (nube naranja) y SSL «Full (strict)» desde 2026-12 (ver «Cloudflare») | `server/apache/remoteip-cloudflare.conf` |
 | Seguridad | fail2ban, bloqueos en vhost y `.htaccess`, mu-plugin `labdoo-security` | `server/fail2ban/`, `webroot/.htaccess`, `mu-plugins/` |
 
 Con `validate_timestamps=0`, **después de editar cualquier PHP hay que hacer
@@ -52,8 +52,9 @@ Hay un menú principal por idioma asignado por Polylang a `rt-theme-main-navigat
    solo en la raíz `https://www.labdoo.org/`, los visitantes con IP de Alemania o Austria van a
    `/deu/`. Las páginas interiores nunca redirigen. El menú «Location» guarda la elección en la
    cookie `labdoo_region` con los enlaces `/?region=deu` y `/?region=global`, y a partir de
-   ahí la raíz respeta esa elección. Usa la base Sypex Geo del plugin Country Redirect, que queda
-   instalado pero desactivado: no borrarlo.
+   ahí la raíz respeta esa elección. El país sale de la cabecera `CF-IPCountry` de Cloudflare y,
+   si no viene, de la base Sypex Geo del plugin Country Redirect, que queda instalado pero
+   desactivado: no borrarlo.
 3. **`.htaccess`**: redirecciones a la plataforma (ver `integracion-drupal.md`), cabeceras
    `Expires`, reglas estándar de multisite y bloqueo de bots por User-Agent.
 
@@ -88,6 +89,35 @@ reenvía esa ruta a un n8n externo (`N8N_HOST.example` en `server/apache/www.lab
 el host real no está en el repositorio) y reescribe las URLs del HTML con `mod_substitute`.
 Hay dos chats: uno internacional (`labdoo-chat`) y otro alemán (`N8N_WEBHOOK_ID_DEU`). Si n8n no
 responde, solo falla el chat. Las conversaciones se guardan en n8n, no en WordPress.
+
+## Cloudflare
+
+`www.labdoo.org` y `labdoo.org` pasan por el proxy de Cloudflare (nube naranja). Lo que eso
+cambia en el servidor lo instala `scripts/preparar-cloudflare.sh`, antes de pasar a naranja:
+
+- **IP del visitante.** Las conexiones llegan desde Cloudflare. `server/apache/remoteip-cloudflare.conf`
+  (mod_remoteip) toma la IP real de `CF-Connecting-IP`, solo si la conexión viene de un rango de
+  Cloudflare, y `access.log` la registra con `%a`. Sin esto, fail2ban, los `Require not ip` del
+  vhost y la redirección por región verían IP de Cloudflare.
+- **fail2ban.** Los rangos de Cloudflare están en el `ignoreip` de `jail.local`: banear uno
+  cortaría a todos los que entran por él. Banear en nftables ya no corta lo que llega por
+  Cloudflare, así que `wp-login` y `apache-too-many-requests` banean además como regla «IP
+  Access» de la zona (`jail.d/cloudflare.local.sample`; el token de la API no está en el repo).
+- **País.** La redirección a `/deu/` usa `CF-IPCountry`, que también cubre a los visitantes con
+  IPv6 (Cloudflare acepta IPv6; Sypex Geo solo IPv4).
+- **Certificado.** El público lo pone Cloudflare. El del servidor (GoDaddy, caduca 2027-04-16)
+  sigue haciendo falta para «Full (strict)»; el test de salud lo mira en `127.0.0.1`.
+
+En el panel de Cloudflare: SSL/TLS en «Full (strict)» (con «Flexible» la web entra en bucle de
+redirecciones); Bot Fight Mode desactivado, porque bloquearía al propio servidor cuando lee
+`https://www.labdoo.org/…/data.json` para la barra de cifras; nada de «Cache Everything» para el
+HTML, porque la raíz redirige según cookie y país; Rocket Loader desactivado.
+
+Los rangos de Cloudflare cambian muy poco. Si cambian, hay que actualizar
+`remoteip-cloudflare.conf` y el `ignoreip` de `jail.local`; el script avisa.
+
+SSH no pasa por el proxy: el `scp` de Drupal (`integracion-drupal.md`) y el acceso de
+administración necesitan un nombre en gris o la IP (pendiente).
 
 ## Monitorización
 
