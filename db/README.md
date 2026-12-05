@@ -1,8 +1,11 @@
 # lbdwpdb-anon.sql.gz
 
 Volcado de la base de datos `lbdwpdb` de www.labdoo.org del **17-11-2026**, anonimizado.
-~12 MB sin comprimir. Es suficiente para levantar los tres sitios con todo su contenido;
+~12 MB sin comprimir. Es suficiente para levantar los sitios con todo su contenido;
 para producción es mejor un backup real si existe.
+
+Es anterior al borrado del sitio 9 (`/global/`, 2026-12), así que todavía lo trae. Después de
+restaurarlo, con WordPress instalado: `wp site delete 9 --yes` (ver `docs/reconstruccion.md`).
 
 ## Qué incluye
 

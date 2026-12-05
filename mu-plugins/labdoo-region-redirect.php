@@ -13,8 +13,8 @@ defined( 'ABSPATH' ) || exit;
  * Country Redirect enviaba a /deu cualquier página del sitio principal (no solo la portada)
  * a los visitantes con IP alemana, sin recordar lo que hubieran elegido. Quien estaba en /deu
  * y elegía «Global» volvía rebotado a /deu, y por eso se mantenía /global, una copia a mano
- * del sitio principal sin esa regla. Además las páginas servidas desde WP Super Cache se
- * saltaban la redirección.
+ * del sitio principal sin esa regla (borrada en 2026-12; webroot/.htaccess redirige sus URL).
+ * Además las páginas servidas desde WP Super Cache se saltaban la redirección.
  *
  * Qué hace
  * --------

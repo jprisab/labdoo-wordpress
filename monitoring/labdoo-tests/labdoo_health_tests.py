@@ -21,7 +21,7 @@ PAGES = {
     "root":      "https://www.labdoo.org/",
     "deu-en":    "https://www.labdoo.org/deu/en/",
     "deu-de":    "https://www.labdoo.org/deu/de/",
-    "global-en": "https://www.labdoo.org/global/en/",
+    "en":        "https://www.labdoo.org/en/",
 }
 CHATBOT_URL = os.environ.get("LABDOO_CHATBOT_URL", "https://N8N_HOST.example:5678/webhook/N8N_WEBHOOK_ID_DEU/chat")
 CHATBOT_QUESTION = "Hola, ¿qué es Labdoo?"

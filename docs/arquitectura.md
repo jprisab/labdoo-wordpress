@@ -15,18 +15,22 @@
 Con `validate_timestamps=0`, **después de editar cualquier PHP hay que hacer
 `sudo systemctl reload php8.3-fpm`** o el cambio no se ve.
 
-## Los tres sitios
+## Los sitios
 
 | ID | URL | Idiomas (Polylang) | Para qué |
 |---|---|---|---|
 | 1 | `/` | en, de, es, ca, fr, it | Sitio internacional. `/` → `/en/` |
 | 6 | `/deu/` | de, en | Labdoo.org e.V. (Alemania): Impressum, donantes, socios, premios, FAQ |
-| 9 | `/global/` | en, de, es, ca | Copia casi idéntica del sitio 1, de la que se clonó en 2021 |
 
-Cada sitio tiene sus tablas (`wp_`, `wp_6_`, `wp_9_`) y sus medios
-(`uploads/`, `uploads/sites/6/`, `uploads/sites/9/`). Los tres usan RT-Theme 17 y la
-estructura de enlaces `/blog/%year%/%monthnum%/%day%/%postname%/`, aunque casi todo
-son páginas.
+Cada sitio tiene sus tablas (`wp_`, `wp_6_`) y sus medios (`uploads/`, `uploads/sites/6/`).
+Los dos usan RT-Theme 17 y la estructura de enlaces `/blog/%year%/%monthnum%/%day%/%postname%/`,
+aunque casi todo son páginas.
+
+Hubo un sitio 9, `/global/`: una copia del sitio 1 clonada en 2021 que solo servía para salir de
+la redirección a `/deu/`. Con `labdoo-region-redirect.php` dejó de hacer falta y se borró en
+2026-12 (`scripts/retirar-global.sh`). `webroot/.htaccess` manda `/global/` a
+`/?region=global` y el resto de `/global/…` a la misma ruta sin `/global` (los dos sitios
+tenían las mismas páginas; las dos de catalán con otro slug van aparte).
 
 ### Páginas
 
@@ -38,7 +42,7 @@ cada idioma son páginas distintas enlazadas como traducciones por Polylang.
 - **Proyectos**: galería de escuelas, cada una enlazada a su ficha en la plataforma.
 - **Colaborar**: formas de participar, con enlaces a los formularios de la plataforma.
 - **Eventos**: calendario de Google (Simple Calendar).
-- Además: términos y protección de datos, Creative Commons (sitios 1 y 9); en `/deu/`,
+- Además: términos y protección de datos, Creative Commons (sitio 1); en `/deu/`,
   Labdoo.org e.V., Projektpartner, Spender, Auszeichnungen, Impressum, FAQ, Labdoo in
   Deutschland, cada una en alemán e inglés.
 
@@ -69,8 +73,9 @@ Hay un menú principal por idioma asignado por Polylang a `rt-theme-main-navigat
      wp --url=https://www.labdoo.org/ post meta update $id _menu_item_url 'https://www.labdoo.org/?region=global'
    done
    ```
-3. **`.htaccess`**: redirecciones a la plataforma (ver `integracion-drupal.md`), cabeceras
-   `Expires`, reglas estándar de multisite y bloqueo de bots por User-Agent.
+3. **`.htaccess`**: redirecciones a la plataforma (ver `integracion-drupal.md`), las del antiguo
+   `/global/` (ver «Los sitios»), cabeceras `Expires`, reglas estándar de multisite y bloqueo
+   de bots por User-Agent.
 
 ## Plugins
 
@@ -83,7 +88,7 @@ Ver `plugins/versions.txt` e `install-plugins.sh`. Los importantes:
 - **Autoptimize**, **MetaSlider**, **Max Mega Menu**, **Simple Calendar**, **Rank Math SEO**.
 - **Country Redirect**: instalado pero desactivado; solo se usa su base de datos de países (ver
   arriba).
-- En `/deu/` y `/global/`: **Elementor** y complementos, **Permalink Manager**.
+- En `/deu/`: **Elementor** y complementos, **Permalink Manager**.
 
 ## Código propio fuera del tema
 

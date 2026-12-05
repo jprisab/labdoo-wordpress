@@ -10,11 +10,10 @@ defined( 'ABSPATH' ) || exit;
 /*
  * Rank Math 1.0.282, includes/3rdparty/polylang/class-polylang.php, fix_home_canonical()
  * (filtro rank_math/frontend/canonical, prioridad 10) añade la ruta del idioma a la
- * canónica de la portada aunque ya la lleve: /es/ declara /es/es/, /deu/de/ declara
- * /deu/deu/de/ y /global/en/ declara /global/global/en/. En /deu/ y /global/ el valor
- * previo tampoco vale (es /deu/ o /global/, que redirigen), así que en vez de deshacer
- * el añadido se pone la portada real del idioma, la misma URL que Polylang usa en sus
- * hreflang.
+ * canónica de la portada aunque ya la lleve: /es/ declara /es/es/ y /deu/de/ declara
+ * /deu/deu/de/. En /deu/ el valor previo tampoco vale (es /deu/, que redirige), así que en
+ * vez de deshacer el añadido se pone la portada real del idioma, la misma URL que Polylang
+ * usa en sus hreflang.
  *
  * Solo se toca la portada sin paginar. Si una actualización de Rank Math corrige el fallo,
  * este filtro devuelve la misma URL y se puede borrar.
