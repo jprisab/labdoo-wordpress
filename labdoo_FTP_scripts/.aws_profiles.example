@@ -1,18 +1,19 @@
-# Configuración de labdoo-snap-image.sh. Este ejemplo sí está en git; el real NO.
-# Copiar como .aws_profiles junto al script (en ftp.labdoo.org: /root/.aws_profiles)
-# y dejarlo solo para root:  chmod 600 /root/.aws_profiles
-# Es un fichero de bash: el script lo carga con "source".
+# Configuration for labdoo-snap-image.sh. This example is in git; the real file is NOT.
+# Copy it as .aws_profiles next to the script (on ftp.labdoo.org: /root/.aws_profiles)
+# and make it readable only by root:  chmod 600 /root/.aws_profiles
+# It is a bash file: the script loads it with "source".
+# How often each machine is backed up and how many copies are kept is set in the
+# BACKUP SCHEDULE at the top of the script, not here.
 
-# Instancia EC2 de la que se hace la AMI (el Drupal, platform.labdoo.org)
-instance_id_prod=i-CHANGE_ME
+# EC2 instances to back up (in the source account)
+instance_drupal=i-CHANGE_ME       # platform.labdoo.org
+instance_wordpress=i-CHANGE_ME    # www.labdoo.org
 
-# Número de AMI de copia que se guardan
-max_backups=2
-
-# Dirección de la copia: de la cuenta EU (origen) a la cuenta USA (destino).
-# Para copiar al revés, intercambiar perfiles y regiones y poner el ID de la cuenta EU.
-profile_src=labdooEU        # perfil de ~/.aws/config donde está la instancia y se crea la AMI
-profile_dst=labdooUSA       # perfil de ~/.aws/config al que se copia la AMI
-userid_dst=CHANGE_ME        # ID (12 cifras) de la cuenta AWS de destino
+# Source account: where the machines run and the AMIs are created
+profile_src=labdooEU              # profile in /root/.aws/config
 region_src="eu-central-1"
+
+# Backup account: where a copy of every AMI is kept, in another region
+profile_dst=labdooUSA             # profile in /root/.aws/config
 region_dst="us-east-1"
+userid_dst=CHANGE_ME              # 12-digit AWS account ID of the backup account

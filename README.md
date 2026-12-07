@@ -54,26 +54,38 @@ Resumen; el detalle está en [docs/reconstruccion.md](docs/reconstruccion.md).
 
 La carpeta `labdoo_FTP_scripts/` no forma parte del WordPress ni se despliega en él. Guarda
 scripts que corren en la **máquina de apoyo ftp.labdoo.org** (`asis-labdoo2023`, Ubuntu 22.04,
-fuera de AWS), que es la que gestiona las copias de seguridad de las instancias de Labdoo.
+fuera de AWS), que es la que gestiona las copias de seguridad de las máquinas de Labdoo.
 
-- **`labdoo-snap-image.sh`**: copia de seguridad diaria de la instancia EC2 del Drupal
-  (platform.labdoo.org). Está en el crontab de root a las 02:20 UTC:
+- **`labdoo-snap-image.sh`**: copias de seguridad (AMI) de las máquinas EC2 de Labdoo. Corre
+  una vez al día desde el crontab de root, a las 02:20 UTC:
 
   ```
   20 2 * * * /root/labdoo-snap-image.sh 2>&1 | /usr/bin/logger -t labdoo_image_snap
   ```
 
-  1. Crea una AMI de la instancia en eu-central-1 sin reiniciarla (`LabdooProductionAMI-AAAAMMDD`).
-  2. La comparte con la cuenta AWS de respaldo, la copia a us-east-1
-     (`Backup-LabdooProductionAMI-AAAAMMDD`) y después retira el permiso.
-  3. Borra en las dos cuentas las AMI y snapshots de hace 2 días (se guardan 2).
+  Qué se copia, cada cuánto y cuántas copias se guardan se ve y se cambia en la tabla
+  `BACKUP SCHEDULE` del principio del script:
 
+  | Máquina | Cada | Copias guardadas (en cada cuenta) | Copia a la cuenta de respaldo |
+  |---|---|---|---|
+  | Drupal (platform.labdoo.org) | 1 día | 2 | sí |
+  | WordPress (www.labdoo.org) | 14 días | 2 | sí |
+
+  En cada ejecución, para cada máquina:
+  1. Si la copia más reciente tiene al menos los días indicados, crea una AMI nueva en
+     eu-central-1 sin reiniciar la máquina (`<PREFIJO>-AAAAMMDD`).
+  2. La copia a la cuenta de respaldo en us-east-1 (`Backup-<PREFIJO>-AAAAMMDD`): la comparte,
+     espera a que termine la copia y deja de compartirla.
+  3. En cada cuenta guarda las N copias más recientes y borra el resto (AMI y snapshots).
+     Si ha fallado la creación o la copia, ese día no borra nada en la cuenta afectada.
+
+  Solo toca AMIs con el nombre exacto `<PREFIJO>-AAAAMMDD`: las que se hagan a mano con
+  otro nombre no se borran nunca. Con `--dry-run` muestra lo que haría sin cambiar nada.
   Necesita la AWS CLI y los perfiles `labdooEU` y `labdooUSA` en el `~/.aws/` de root de esa
-  máquina. Log: `journalctl -t labdoo_image_snap`. Los errores `InvalidSnapshot.NotFound` del
-  final de cada ejecución son inofensivos.
+  máquina. Log: `journalctl -t labdoo_image_snap`.
 
-- **`.aws_profiles`** (no está en git): la instancia que se copia, los perfiles, el ID de la
-  cuenta AWS de destino y las regiones. Se crea a partir de `.aws_profiles.example`, junto al
+- **`.aws_profiles`** (no está en git): los IDs de las instancias, los perfiles, el ID de la
+  cuenta AWS de respaldo y las regiones. Se crea a partir de `.aws_profiles.example`, junto al
   script (`/root/.aws_profiles`, con `chmod 600`). Sin ese fichero el script no hace nada y
   termina con error. Las credenciales de AWS tampoco están en el repositorio.
 

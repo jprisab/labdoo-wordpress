@@ -1,190 +1,231 @@
 #!/bin/bash
-#CRONTABBED DAILY: 20 2 * * * /root/labdoo-snap-image.sh 2>&1 | /usr/bin/logger -t labdoo_image_snap 
-# This script creates a backup of a Labdoo AMI
 #
-# Make sure the aws cli tools are installed locally IN THE OLDER VERSION IT WAS DONE by running these commands:
+# labdoo-snap-image.sh - AMI backups of the Labdoo EC2 machines
 #
-#    $ sudo apt-get update
-#    $ sudo apt-get install python-setuptools python-dev build-essential
-#    $ sudo apt-get install python-pip python-dev build-essential
-#    $ pip install --upgrade --user awscli
+# Runs on the support machine ftp.labdoo.org, from root's crontab, once a day:
+#   20 2 * * * /root/labdoo-snap-image.sh 2>&1 | /usr/bin/logger -t labdoo_image_snap
+#
+# For every machine in the BACKUP SCHEDULE below, each run:
+#   1. Creates a new AMI (without rebooting the machine) if the newest one is
+#      at least EVERY_DAYS old.
+#   2. Copies it to the backup account, in another region (if COPY is yes).
+#   3. Keeps the KEEP newest backups in each account and deletes the older ones
+#      (AMI + snapshots).
+#
+# Only AMIs named exactly <PREFIX>-YYYYMMDD (and Backup-<PREFIX>-YYYYMMDD in the
+# backup account) are ever touched: AMIs made by hand with other names are safe.
+#
+# Usage:
+#   labdoo-snap-image.sh             normal run (what cron does)
+#   labdoo-snap-image.sh --dry-run   show what would be done, change nothing
+#
+# Account and instance IDs live in .aws_profiles next to this script (not in
+# git, see .aws_profiles.example). Log: journalctl -t labdoo_image_snap
 
-#   But in Ubuntu 22, just 
-#    $ sudo apt-get install awscli
+# ============================================================================
+# BACKUP SCHEDULE - edit here
+#
+SCHEDULE=(
+# NAME       INSTANCE (in .aws_profiles)  EVERY_DAYS  KEEP  COPY  AMI NAME PREFIX
+  "Drupal     instance_drupal              1           2     yes   LabdooProductionAMI"
+  "WordPress  instance_wordpress           14          2     yes   LabdooWordPressAMI"
+)
+#
+# EVERY_DAYS  how often a new AMI is made (1 = every day, 14 = every two weeks)
+# KEEP        how many AMIs are kept in each account, the newest ones
+# COPY        yes = also copy every new AMI to the backup account
+# ============================================================================
 
-#
-# Create a config file in ~/.aws/config similar to this:
-#
-# [profile FILLIN_WITH_profile_src]
-# aws_access_key_id = FILLIN
-# aws_secret_access_key = FILLIN 
-# region = us-east-1
-# output = text
-#
-# [profile FILLIN_WITH_profile_dst]
-# aws_access_key_id = FILLIN 
-# aws_secret_access_key = FILLIN 
-# region = eu-central-1
-# output = text
-#
-#
-# EOF
-#
+set -uo pipefail
 
-# ------------------------------------------------------------------------
-# CONFIGURATION
-# The Labdoo-specific values (instance to back up, AWS profiles, destination
-# account ID and regions) are read from .aws_profiles, next to this script.
-# That file is NOT in git: copy .aws_profiles.example to .aws_profiles, fill it
-# in and make it readable only by root (chmod 600).
-# AWS_PROFILES_FILE=/path/to/file can be used to point to another location.
+AWS=${AWS_CLI:-/usr/bin/aws}
+TODAY=$(date -u +%Y%m%d)
+DRY_RUN=no
+[ "${1:-}" = "--dry-run" ] && DRY_RUN=yes
+JOB=""
+new_image=""
+
+log() { echo "[$JOB] $*"; }
+die() { echo "ERROR: $*"; exit 1; }
+
+
+# --- Configuration ----------------------------------------------------------
+
 config_file="${AWS_PROFILES_FILE:-$(dirname "$(readlink -f "$0")")/.aws_profiles}"
-if [ ! -r "$config_file" ]; then
-	echo "ERROR: config file $config_file not found (see .aws_profiles.example)"
-	exit 1
-fi
+[ -r "$config_file" ] || die "config file $config_file not found (see .aws_profiles.example)"
+# shellcheck source=.aws_profiles.example
 source "$config_file"
-
-max_backups=${max_backups:-2}                   # Maximum number of backup AMIs kept
-
-for var in instance_id_prod profile_src profile_dst userid_dst region_src region_dst; do
-	if [ -z "${!var}" ]; then
-		echo "ERROR: $var is not set in $config_file"
-		exit 1
-	fi
+for var in profile_src region_src profile_dst region_dst userid_dst; do
+	[ -n "${!var:-}" ] || die "$var is not set in $config_file"
 done
-# ------------------------------------------------------------------------
-# IN CASE OF EXTRAORDINARY (Not Scheduled) BACKUP BEWARE TO CHANGE THE AMI NAME (script is checking that a Backup already exists for that day)
-today=$(date +"%Y%m%d")                         # Today's date as YYYMMDD
-last_day=$(date --date="$max_backups days ago" +"%Y%m%d")     # Last day to keep a backup instance
-snapshot_date=$(date --date="$max_backups day ago" +"%Y-%m-%d")          # Oldest day of snapshot to search
-new_ami_name="LabdooProductionAMI-"$today       # Name of the newly created backup AMI
-del_ami_name="LabdooProductionAMI-"$last_day    # Name of the old backup AMI to delete
-
-# Make sure aws is in the PATH
-export PATH=~/.local/bin:$PATH
-source ~/.profile
 
 
+# --- AWS helpers ------------------------------------------------------------
+# "src" is the account where the machines run, "dst" the backup account.
 
-
-# Exit if the AMI for today already exists
-echo "Checking if backup AMI $new_ami_name already exists..."
-state=$(/usr/bin/aws ec2 describe-images --owners self --profile $profile_src --query 'Images[*].[Name,State]' | grep $new_ami_name | awk '{print $2}')
-if [ "$state" != "" ]; then
-	echo "Backup AMI $new_ami_name already exists, no Backup will be done."
-else
-
-
-
-	# Create the AMI for today - 
-	echo "Image does not exist, creating backup AMI $new_ami_name ..."
-	/usr/bin/aws ec2 create-image --no-reboot --profile $profile_src --instance-id $instance_id_prod --name $new_ami_name --description "Labdoo production AMI as of "$today
-
-	echo "Waiting for AMI backup to complete..."
-	# Wait until the AMI has been created
-	while true
-	do
-		state=$(/usr/bin/aws ec2 describe-images --owners self --profile $profile_src --query 'Images[*].[Name,State]' | grep $new_ami_name | awk '{print $2}')
-		if [ "$state" == "available" ]; then
-			break
-		fi
-		sleep 3
-		echo -n "."
-	done
-	echo " done."
-
-	# Get the AMI ID and its snapshots IDs
-	echo "Getting the AMI ID and its snapshots corresponding to AMI $new_ami_name"
-	image_id=$(/usr/bin/aws ec2 describe-images --owners self --profile $profile_src --query 'Images[*].[Name,ImageId]' | grep $new_ami_name | awk '{print $2}')
-	snapshot_ids=($(/usr/bin/aws ec2 --profile $profile_src describe-snapshots --query 'Snapshots[?StartTime>=`'$snapshot_date'`]' | grep $image_id | grep --only-matching "snap-[0-9a-z]*"))
-
-
-	# Share the AMI with the destination profile
-	#   Share first the AMI and then all of its snapshots
-	echo "Sharing AMI $image_id with destination user $userid_dst"
-	/usr/bin/aws ec2 modify-image-attribute --profile $profile_src --image-id $image_id --launch-permission "{\"Add\":[{\"UserId\":\"$userid_dst\"}]}"
-	for snap in "${snapshot_ids[@]}"
-	do
-		echo "Sharing AMI's snapshot $snap with user $userid_dst"
-		/usr/bin/aws ec2 modify-snapshot-attribute --profile $profile_src --snapshot-id $snap --attribute createVolumePermission --operation-type add --user-ids $userid_dst 
-	done
-
-	# Copy the AMI to another region
-	echo "Copying AMI $image_id in region $region_src to destination $region_dst"
-	/usr/bin/aws ec2 copy-image --profile $profile_dst --source-region $region_src --region $region_dst --source-image-id $image_id --name "Backup-"$new_ami_name
-
-	echo "Waiting for AMI copy to complete..."
-	# Wait until the AMI has been copied
-	while true
-	do
-		state=$(/usr/bin/aws ec2 describe-images --owners self --profile $profile_dst --query 'Images[*].[Name,State]' | grep $new_ami_name | awk '{print $2}')
-		if [ "$state" == "available" ]; then
-			break
-		fi
-		sleep 3
-		echo -n "."
-	done
-	echo " done."
-
-# Stop sharing the AMI with the destination profile
-echo "Revoking sharing rights of $image_id with user $userid_dst"
-/usr/bin/aws ec2 modify-image-attribute --profile $profile_src --image-id $image_id --launch-permission "{\"Remove\":[{\"UserId\":\"$userid_dst\"}]}" 
-for snap in "${snapshot_ids[@]}"
-do
-	echo "Revoking sharing rights of AMI's snapshot $snap with user $userid_dst"
-	/usr/bin/aws ec2 modify-snapshot-attribute --profile $profile_src --snapshot-id $snap --attribute createVolumePermission --operation-type remove --user-ids $userid_dst 
-done
-fi
-
-
-
-#####################
-#REMOVAL
-#####################
-
-
-
-
-
-
-
-# Remove the max_backup-th oldest image if it exists 
-echo "Checking if any old AMI needs to be deleted/deregistered in the Origin account [Backup of $max_backups days ago]"
-image_id_del=$(/usr/bin/aws ec2 describe-images --owners self --profile $profile_src --query 'Images[*].[Name,ImageId]' | grep $del_ami_name | awk '{print $2}')
-if [ "$image_id_del" != "" ]; then
-	echo "Deleting/deregistering AMI $del_ami_name which is too old to keep..."
-	snapshot_ids=($(/usr/bin/aws ec2 --profile $profile_src describe-snapshots --query 'Snapshots[?StartTime>=`'$snapshot_date'`]' | grep $image_id_del | grep --only-matching "snap-[0-9a-z]*"))
-	/usr/bin/aws ec2 deregister-image --profile $profile_src --image-id $image_id_del 
-	for snap in "${snapshot_ids[@]}"
-	do
-		echo "-----------------------------------------------------------------"
-		echo "DELETING AMI's snapshot $snap"
-		/usr/bin/aws ec2 delete-snapshot --profile $profile_src --snapshot-id $snap
-	done
-
-	echo "Done."
-else
-	echo "No backup AMI $del_ami_name to delete. [Backup of $max_backups days ago]"
-fi
-
-
-	del_ami_name=Backup-$del_ami_name
-	image_id_del=$(/usr/bin/aws ec2 describe-images --owners self --profile $profile_dst --query 'Images[*].[Name,ImageId]' | grep $del_ami_name | awk '{print $2}')
-	if [ "$image_id_del" != "" ]; then
-		echo "Deleting/deregistering AMI $del_ami_name which is too old to keep..."
-		unset sanpshot_ids
-		snapshot_ids=($(/usr/bin/aws ec2 --profile $profile_dst describe-snapshots --query 'Snapshots[?StartTime>=`'$snapshot_date'`]' | grep $image_id_del | grep --only-matching "snap-[0-9a-z]*"))
-		/usr/bin/aws ec2 deregister-image --profile $profile_dst --image-id $image_id_del 
-		for snap in "${snapshot_ids[@]}"
-		do
-			echo "------------------------------------------------------------"
-			echo "DELETING AMI's snapshot in Backup system: $snap with profile $profile_dst"
-			/usr/bin/aws ec2 delete-snapshot --profile $profile_dst --snapshot-id $snap
- 	
-		done
-		echo "Done."
+aws_in() {
+	local account=$1; shift
+	if [ "$account" = src ]; then
+		"$AWS" --profile "$profile_src" --region "$region_src" --output text "$@"
 	else
-		echo "No backup AMI $del_ami_name to delete. [Backup of $max_backups days ago]"
+		"$AWS" --profile "$profile_dst" --region "$region_dst" --output text "$@"
 	fi
+}
+
+# Backups named <prefix>-YYYYMMDD in an account, newest first: "created image_id name"
+list_backups() {
+	local account=$1 prefix=$2 name image created
+	aws_in "$account" ec2 describe-images --owners self \
+		--filters "Name=name,Values=${prefix}-*" \
+		--query 'Images[].[Name,ImageId,CreationDate]' |
+	while read -r name image created; do
+		if [[ $name =~ ^${prefix}-[0-9]{8}$ ]]; then echo "$created $image $name"; fi
+	done | sort -r
+}
+
+snapshots_of() {
+	aws_in "$1" ec2 describe-images --image-ids "$2" \
+		--query 'Images[0].BlockDeviceMappings[].Ebs.SnapshotId' | tr '\t' '\n' | grep '^snap-'
+}
+
+# Wait until an AMI is ready (up to 90 minutes)
+wait_for_ami() {
+	local account=$1 image=$2 state i
+	for (( i = 0; i < 180; i++ )); do
+		state=$(aws_in "$account" ec2 describe-images --image-ids "$image" --query 'Images[0].State' 2>/dev/null)
+		case "$state" in
+			available) return 0 ;;
+			failed|invalid|error|deregistered) log "AMI $image is $state"; return 1 ;;
+		esac
+		sleep 30
+	done
+	log "timed out waiting for AMI $image"
+	return 1
+}
+
+# Let the backup account use (Add) or stop using (Remove) an AMI and its snapshots
+set_sharing() {
+	local action=$1 image=$2 snap; shift 2
+	aws_in src ec2 modify-image-attribute --image-id "$image" \
+		--launch-permission "{\"$action\":[{\"UserId\":\"$userid_dst\"}]}" || return 1
+	for snap in "$@"; do
+		aws_in src ec2 modify-snapshot-attribute --snapshot-id "$snap" \
+			--attribute createVolumePermission --operation-type "${action,,}" \
+			--user-ids "$userid_dst" || return 1
+	done
+}
+
+
+# --- Steps ------------------------------------------------------------------
+
+# Sets new_image to the ID of the new AMI
+create_ami() {
+	local instance=$1 name=$2
+	log "creating $name from $instance"
+	new_image=$(aws_in src ec2 create-image --no-reboot --instance-id "$instance" \
+		--name "$name" --description "Labdoo $JOB backup, $TODAY" --query ImageId) || return 1
+	wait_for_ami src "$new_image" || return 1
+	log "created $new_image"
+}
+
+copy_to_backup_account() {
+	local image=$1 name=$2 snaps copy rc=0
+	snaps=$(snapshots_of src "$image")
+	log "copying $name to $profile_dst ($region_dst) as Backup-$name"
+	# shellcheck disable=SC2086  # one argument per snapshot
+	set_sharing Add "$image" $snaps || rc=1
+	if [ $rc = 0 ]; then
+		copy=$(aws_in dst ec2 copy-image --source-region "$region_src" --source-image-id "$image" \
+			--name "Backup-$name" --description "Labdoo $JOB backup, $TODAY" --query ImageId) &&
+			wait_for_ami dst "$copy" || rc=1
+	fi
+	# shellcheck disable=SC2086
+	set_sharing Remove "$image" $snaps || log "could not stop sharing $image with $profile_dst"
+	[ $rc = 0 ] && log "copied as $copy"
+	return $rc
+}
+
+delete_ami() {
+	local account=$1 image=$2 snaps snap
+	snaps=$(snapshots_of "$account" "$image")
+	aws_in "$account" ec2 deregister-image --image-id "$image" || return 1
+	for snap in $snaps; do
+		aws_in "$account" ec2 delete-snapshot --snapshot-id "$snap" || log "could not delete $snap"
+	done
+}
+
+# Keep the <keep> newest backups named <prefix>-YYYYMMDD, delete the rest
+delete_old_backups() {
+	local account=$1 prefix=$2 keep=$3 list n=0 created image name
+	list=$(list_backups "$account" "$prefix") || { log "cannot list $prefix AMIs"; return 1; }
+	while read -r created image name <&3; do
+		[ -n "$image" ] || continue
+		n=$((n + 1))
+		if (( n <= keep )); then
+			log "keeping  $name ($image)"
+		elif [ "$DRY_RUN" = yes ]; then
+			log "would delete $name ($image) and its snapshots"
+		else
+			log "deleting $name ($image) and its snapshots"
+			delete_ami "$account" "$image" || log "could not delete $image"
+		fi
+	done 3<<< "$list"
+}
+
+# One machine of the schedule
+backup_machine() {
+	local instance=${!1:-} every=$2 keep=$3 copy=$4 prefix=$5
+	local name="$prefix-$TODAY" list newest age due=yes keep_now=$keep src_ok=yes dst_ok=yes
+
+	[ -n "$instance" ] || { log "ERROR: $1 is not set in $config_file"; return 1; }
+	[[ $every =~ ^[1-9][0-9]*$ && $keep =~ ^[1-9][0-9]*$ ]] || { log "ERROR: EVERY_DAYS and KEEP must be numbers >= 1"; return 1; }
+	log "instance $instance: every $every day(s), keep $keep, copy to backup account: $copy"
+
+	# 1. Is a new backup due?
+	list=$(list_backups src "$prefix") || { log "ERROR: cannot list AMIs"; return 1; }
+	newest=$(head -1 <<< "$list" | awk '{print $3}')
+	if [ -n "$newest" ]; then
+		age=$(( ( $(date -u -d "$TODAY" +%s) - $(date -u -d "${newest##*-}" +%s) ) / 86400 ))
+		log "newest backup: $newest ($age day(s) old)"
+		(( age >= every )) || due=no
+	fi
+
+	# 2. New AMI and copy to the backup account
+	if [ $due = no ]; then
+		log "no backup due, next one in $((every - age)) day(s)"
+	elif [ "$DRY_RUN" = yes ]; then
+		log "would create $name"
+		[ "$copy" = yes ] && log "would copy it to $profile_dst as Backup-$name"
+		keep_now=$((keep - 1))            # the new AMI will be one of the kept ones
+	elif create_ami "$instance" "$name"; then
+		if [ "$copy" = yes ] && ! copy_to_backup_account "$new_image" "$name"; then
+			log "ERROR: copy failed, old backups in $profile_dst are not deleted"
+			dst_ok=no
+		fi
+	else
+		log "ERROR: AMI creation failed, old backups are not deleted"
+		src_ok=no; dst_ok=no
+	fi
+
+	# 3. Retention
+	[ $src_ok = yes ] && delete_old_backups src "$prefix" "$keep_now"
+	[ "$copy" = yes ] && [ $dst_ok = yes ] && delete_old_backups dst "Backup-$prefix" "$keep_now"
+
+	[ $src_ok = yes ] && [ $dst_ok = yes ]
+}
+
+
+# --- Main -------------------------------------------------------------------
+
+echo "labdoo-snap-image.sh $TODAY: $profile_src ($region_src) -> backup account $profile_dst ($region_dst)"
+[ "$DRY_RUN" = yes ] && echo "DRY RUN: nothing will be created or deleted"
+
+failed=0
+for job in "${SCHEDULE[@]}"; do
+	read -r JOB instance_var every keep copy prefix <<< "$job"
+	backup_machine "$instance_var" "$every" "$keep" "$copy" "$prefix" || failed=1
+done
+
+JOB=""
 echo "Completed execution of labdoo-snap-image.sh"
+exit $failed
