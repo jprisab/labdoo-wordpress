@@ -68,7 +68,7 @@ fuera de AWS), que es la que gestiona las copias de seguridad de las máquinas d
 
   | Máquina | Cada | Copias guardadas (en cada cuenta) | Copia a la cuenta de respaldo |
   |---|---|---|---|
-  | Drupal (platform.labdoo.org) | 1 día | 2 | sí |
+  | Drupal (platform.labdoo.org) | 2 días | 3 | sí |
   | WordPress (www.labdoo.org) | 14 días | 2 | sí |
 
   En cada ejecución, para cada máquina:

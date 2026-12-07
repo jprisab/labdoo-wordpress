@@ -27,7 +27,7 @@
 #
 SCHEDULE=(
 # NAME       INSTANCE (in .aws_profiles)  EVERY_DAYS  KEEP  COPY  AMI NAME PREFIX
-  "Drupal     instance_drupal              1           2     yes   LabdooProductionAMI"
+  "Drupal     instance_drupal              2           3     yes   LabdooProductionAMI"
   "WordPress  instance_wordpress           14          2     yes   LabdooWordPressAMI"
 )
 #
