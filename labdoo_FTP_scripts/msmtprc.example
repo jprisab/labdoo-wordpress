@@ -1,0 +1,15 @@
+# SMTP settings used by cron-alert.sh to send the alert mails (Gmail with an app password).
+# On ftp.labdoo.org: /root/.msmtprc  (chmod 600). Needs: apt install msmtp
+# The app password goes in /root/.gmail_app_pw (chmod 600), never in git.
+defaults
+auth           on
+tls            on
+tls_trust_file /etc/ssl/certs/ca-certificates.crt
+syslog         LOG_MAIL
+account        labdoo
+host           smtp.gmail.com
+port           587
+from           admin@example.org
+user           admin@example.org
+passwordeval   "cat /root/.gmail_app_pw"
+account default : labdoo
