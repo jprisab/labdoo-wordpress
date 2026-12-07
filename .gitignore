@@ -24,3 +24,6 @@ uploads/
 server/fail2ban/jail.d/cloudflare.local
 # Configuración real del backup de la AMI (IDs de las cuentas AWS): solo en ftp.labdoo.org
 .aws_profiles
+# Configuración del aviso por correo de labdoo_FTP_scripts/cron-alert.sh: solo en ftp.labdoo.org
+.cron-alert.conf
+.msmtprc

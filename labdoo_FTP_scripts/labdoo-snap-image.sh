@@ -3,7 +3,8 @@
 # labdoo-snap-image.sh - AMI backups of the Labdoo EC2 machines
 #
 # Runs on the support machine ftp.labdoo.org, from root's crontab, once a day:
-#   20 2 * * * /root/labdoo-snap-image.sh 2>&1 | /usr/bin/logger -t labdoo_image_snap
+#   20 2 * * * /root/cron-alert.sh labdoo_image_snap /root/labdoo-snap-image.sh
+# (cron-alert.sh sends the output to the journal and emails it if the run fails)
 #
 # For every machine in the BACKUP SCHEDULE below, each run:
 #   1. Creates a new AMI (without rebooting the machine) if the newest one is

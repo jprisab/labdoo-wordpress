@@ -1,0 +1,4 @@
+# Mail settings for cron-alert.sh. This example is in git; the real file is NOT.
+# On ftp.labdoo.org: /root/.cron-alert.conf  (chmod 600)
+MAIL_FROM=admin@example.org
+MAIL_TO=alerts@example.org

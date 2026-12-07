@@ -60,7 +60,7 @@ fuera de AWS), que es la que gestiona las copias de seguridad de las máquinas d
   una vez al día desde el crontab de root, a las 02:20 UTC:
 
   ```
-  20 2 * * * /root/labdoo-snap-image.sh 2>&1 | /usr/bin/logger -t labdoo_image_snap
+  20 2 * * * /root/cron-alert.sh labdoo_image_snap /root/labdoo-snap-image.sh
   ```
 
   Qué se copia, cada cuánto y cuántas copias se guardan se ve y se cambia en la tabla
@@ -83,6 +83,14 @@ fuera de AWS), que es la que gestiona las copias de seguridad de las máquinas d
   otro nombre no se borran nunca. Con `--dry-run` muestra lo que haría sin cambiar nada.
   Necesita la AWS CLI y los perfiles `labdooEU` y `labdooUSA` en el `~/.aws/` de root de esa
   máquina. Log: `journalctl -t labdoo_image_snap`.
+
+- **`cron-alert.sh`**: envoltorio para tareas de cron. Ejecuta el comando, manda su salida al
+  journal (`journalctl -t <etiqueta>`) y, si termina con error, la envía por correo. Se usa para
+  el backup: `/root/cron-alert.sh labdoo_image_snap /root/labdoo-snap-image.sh`. El correo sale
+  por Gmail con msmtp (`apt install msmtp`); configuración en `/root/.msmtprc` (ver
+  `msmtprc.example`), `/root/.cron-alert.conf` (ver `.cron-alert.conf.example`) y la contraseña
+  de aplicación en `/root/.gmail_app_pw`, todo con `chmod 600` y fuera de git. Log de los envíos:
+  `journalctl -t msmtp`.
 
 - **`.aws_profiles`** (no está en git): los IDs de las instancias, los perfiles, el ID de la
   cuenta AWS de respaldo y las regiones. Se crea a partir de `.aws_profiles.example`, junto al
