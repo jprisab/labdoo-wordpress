@@ -1,0 +1,18 @@
+# Configuración de labdoo-snap-image.sh. Este ejemplo sí está en git; el real NO.
+# Copiar como .aws_profiles junto al script (en ftp.labdoo.org: /root/.aws_profiles)
+# y dejarlo solo para root:  chmod 600 /root/.aws_profiles
+# Es un fichero de bash: el script lo carga con "source".
+
+# Instancia EC2 de la que se hace la AMI (el Drupal, platform.labdoo.org)
+instance_id_prod=i-CHANGE_ME
+
+# Número de AMI de copia que se guardan
+max_backups=2
+
+# Dirección de la copia: de la cuenta EU (origen) a la cuenta USA (destino).
+# Para copiar al revés, intercambiar perfiles y regiones y poner el ID de la cuenta EU.
+profile_src=labdooEU        # perfil de ~/.aws/config donde está la instancia y se crea la AMI
+profile_dst=labdooUSA       # perfil de ~/.aws/config al que se copia la AMI
+userid_dst=CHANGE_ME        # ID (12 cifras) de la cuenta AWS de destino
+region_src="eu-central-1"
+region_dst="us-east-1"
