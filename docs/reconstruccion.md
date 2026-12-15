@@ -96,6 +96,7 @@ sudo -u www-data ./plugins/install-plugins.sh $W
 sudo cp config/wp-cache-config.php $W/wp-content/
 sudo sed -i "s/\$cache_page_secret = 'CHANGE_ME'/\$cache_page_secret = '$(openssl rand -hex 16)'/" $W/wp-content/wp-cache-config.php
 sudo cp server/cron/labdoo-supercache-expire /etc/cron.d/
+sudo cp server/cron/labdoo-php-reload /etc/cron.d/     # recarga PHP-FPM tras las actualizaciones
 ```
 
 WP Super Cache crea `wp-content/advanced-cache.php` al activarse. Si no aparece: wp-admin →

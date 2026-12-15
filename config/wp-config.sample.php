@@ -165,8 +165,9 @@ define('SITE_ID_CURRENT_SITE', 1);
 define('BLOG_ID_CURRENT_SITE', 1);
 
 
-// Disable WordPress automatic core updates
-define('WP_AUTO_UPDATE_CORE', false);
+// Actualizaciones automáticas del core, también las versiones mayores (2026-12). Plugins y
+// traducciones: mu-plugins/labdoo-auto-updates.php, que además hace recargar PHP-FPM después.
+define('WP_AUTO_UPDATE_CORE', true);
 
 define( 'DUPLICATOR_AUTH_KEY', 'CHANGE_ME' );
 /* That's all, stop editing! Happy publishing. */

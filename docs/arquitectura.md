@@ -13,7 +13,29 @@
 | Seguridad | fail2ban, bloqueos en vhost y `.htaccess`, mu-plugin `labdoo-security` | `server/fail2ban/`, `webroot/.htaccess`, `mu-plugins/` |
 
 Con `validate_timestamps=0`, **después de editar cualquier PHP hay que hacer
-`sudo systemctl reload php8.3-fpm`** o el cambio no se ve.
+`sudo systemctl reload php8.3-fpm`** o el cambio no se ve. Tras las actualizaciones de WordPress
+lo hace solo un cron (ver «Actualizaciones automáticas»).
+
+### Actualizaciones automáticas
+
+Desde 2026-12 WordPress se actualiza solo: el core, también las versiones mayores
+(`WP_AUTO_UPDATE_CORE` a `true` en `wp-config.php`), los plugins y las traducciones
+(`mu-plugins/labdoo-auto-updates.php`). Los temas no: RT-Theme 17 es de pago y lleva parches
+propios. Las lanza el cron de WordPress (comprobación cada 12 h) y llega un correo al
+administrador.
+
+Entre julio y diciembre de 2026 el core estuvo en `false`: el auto-update del 10 y el 18 de
+julio dejó PHP-FPM en un bucle de SIGSEGV durante horas. Con `validate_timestamps=0`, WordPress
+solo invalida en OPcache `version.php` y `update-core.php`, y el resto del core nuevo convive con
+el viejo hasta recargar PHP-FPM. Por eso el mu-plugin, al terminar cualquier actualización (las
+automáticas o a mano, desde wp-admin o WP-CLI), deja `wp-content/.labdoo-reload-php`, y
+`server/cron/labdoo-php-reload` (root, cada minuto) recarga `php8.3-fpm` cuando ese fichero lleva
+un minuto sin cambiar; queda en `journalctl -t labdoo-php-reload`. Si aun así los workers caen,
+`emergency_restart_threshold = 5` en `/etc/php/8.3/fpm/php-fpm.conf` reinicia PHP-FPM en un
+minuto.
+
+Instalado con `scripts/activar-auto-updates.sh`. Para volver a actualizar a mano: `false` en
+`wp-config.php` y borrar el mu-plugin.
 
 ## Los sitios
 
@@ -102,6 +124,8 @@ Ver `plugins/versions.txt` e `install-plugins.sh`. Los importantes:
   «Idiomas y redirecciones»).
 - `mu-plugins/labdoo-local-json.php`: JSON Content Importer lee `data.json` y `tags_data.json` del
   disco en vez de pedírselos al propio servidor por HTTPS (ver `integracion-drupal.md`).
+- `mu-plugins/labdoo-auto-updates.php`: plugins y traducciones se actualizan solos y, tras cada
+  actualización, pide recargar PHP-FPM (ver «Actualizaciones automáticas»).
 - `webroot/hub-lookup.php`: buscador de hubs por ciudad para el chatbot.
 
 ## Chatbot
