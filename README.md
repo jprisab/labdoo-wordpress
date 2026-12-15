@@ -13,7 +13,7 @@ multisite, PHP 8.3, MySQL 8.0, Apache 2.4, Ubuntu 24.04).
 |---|---|
 | `docs/` | Arquitectura, integración con Drupal, instalación del tema y reconstrucción paso a paso |
 | `theme/rttheme17/` | **Solo lo que Labdoo ha cambiado** del tema comercial: parches, fragmentos de código e iconos propios. El tema en sí no está (es de pago). |
-| `mu-plugins/` | Plugins «must-use» propios (`labdoo-security.php`, `labdoo-chatbot-mobile.php`, `labdoo-seo-fixes.php`, `labdoo-region-redirect.php`, `labdoo-local-json.php`) |
+| `mu-plugins/` | Plugins «must-use» propios (`labdoo-security.php`, `labdoo-chatbot-mobile.php`, `labdoo-seo-fixes.php`, `labdoo-region-redirect.php`, `labdoo-local-json.php`, `labdoo-auto-updates.php`) |
 | `webroot/` | `.htaccess` (redirecciones a la plataforma, multisite, bloqueo de bots), `hub-lookup.php`, `robots.txt` |
 | `config/` | `wp-config.sample.php` (constantes de multisite, secretos como `CHANGE_ME`) y configuración de WP Super Cache |
 | `plugins/` | Versiones en producción e `install-plugins.sh` (WP-CLI) con la activación por sitio |
@@ -23,6 +23,7 @@ multisite, PHP 8.3, MySQL 8.0, Apache 2.4, Ubuntu 24.04).
 | `scripts/backup.sh` | Copia de seguridad diaria recomendada |
 | `scripts/preparar-cloudflare.sh` | Despliegue único (2026-12): deja el servidor listo para la nube naranja de Cloudflare |
 | `scripts/certificado-cloudflare.sh` | Instala o renueva el certificado de origen de Cloudflare en Apache |
+| `scripts/activar-auto-updates.sh` | Despliegue único (2026-12): actualizaciones automáticas de WordPress y recarga de PHP-FPM tras ellas |
 | `scripts/retirar-global.sh` | Despliegue único (2026-12): corrección de la redirección por región y borrado del sitio `/global/` |
 | `labdoo_FTP_scripts/` | **No es del WordPress**: scripts que corren en la máquina de apoyo ftp.labdoo.org (ver [abajo](#scripts-de-la-máquina-de-apoyo-ftplabdooorg)) |
 
